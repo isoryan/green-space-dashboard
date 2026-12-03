@@ -1,0 +1,14 @@
+# Scratch and unpublished files
+_working/
+
+# Python
+__pycache__/
+.venv/
+
+# Windows system files
+Thumbs.db
+desktop.ini
+
+# Environment files
+.env
+*.env

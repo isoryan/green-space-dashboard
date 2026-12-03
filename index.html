@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- The page styles both themes itself, so browsers must not auto-darken it -->
+<meta name="color-scheme" content="dark light">
+<title>How much green space is within a 10-minute walk of your MRT station?</title>
+<meta name="description" content="Pick any MRT station in Singapore and see the NParks parks and nature areas within an 800 m walk, and how it compares with every other station.">
+<script>
+// Dark is the default for every viewer. Apply a saved choice before first paint.
+(function () {
+    try {
+        var saved = localStorage.getItem('green-dashboard-theme');
+        if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+    } catch (e) { /* storage unavailable: keep the default */ }
+})();
+</script>
+<style>
+/* -------------------------------------------------------------
+   LOCAL OFL FONTS
+   Gelasio (headings) & Inter (UI and body)
+   ------------------------------------------------------------- */
+@font-face {
+    font-family: 'GelasioCustom';
+    src: url('fonts/Gelasio/static/Gelasio-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'InterCustom';
+    src: url('fonts/Inter/static/Inter_18pt-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'InterCustom';
+    src: url('fonts/Inter/static/Inter_18pt-Bold.ttf') format('truetype');
+    font-weight: 600 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* -------------------------------------------------------------
+   THEME TOKENS
+   Light and dark are each chosen and contrast-checked, not flipped.
+   ------------------------------------------------------------- */
+:root {
+    --page-bg: #EEF0EA;
+    --card-bg: #FBFBF8;
+    --card-border: #DDE1D8;
+    --card-shadow: rgba(25, 40, 30, 0.05);
+    --accent-bar: #1F7A3E;
+    --divider: #E1E5DC;
+    --panel-bg: #F3F5EF;
+    --panel-border: #DCE1D6;
+
+    --text-strong: #1B201C;
+    --text-body: #4A524C;
+    --text-muted: #5E665F;     /* 5.7:1 on card */
+    --accent-text: #1D7039;    /* links and small accent text, 5.9:1 on card */
+
+    --input-bg: #FFFFFF;
+    --input-border: #B9C2B6;
+    --input-border-hover: #8F9B8D;
+    --option-active-bg: #E3EFE5;
+    --focus: #1F7A3E;
+
+    /* Map */
+    --sea: #F3F5F1;
+    --land: #E6E9E2;
+    --land-edge: #9BA59A;
+    --area-edge: #CBD1C7;
+    --green-soft: #A6D0B1;     /* other NParks green space */
+    --green-strong: #1F7A3E;   /* green inside the selected circle: 4.4:1 on land */
+    --ring: #1B201C;
+    --station: #5B635C;        /* 5.1:1 on land */
+    --station-ring: #FBFBF8;
+
+    /* Beeswarm */
+    --dot: #8C948E;            /* 3.0:1 on card */
+    --dot-selected: #1F7A3E;
+    --grid: #E3E7DF;
+    --axis: #A7AFA6;
+    --median: #6B736C;
+
+    --btn-bg: #FFFFFF;
+    --btn-border: #C4CCC1;
+    --btn-hover-bg: #EEF3EC;
+
+    --toggle-bg: #FBFBF8;
+    --toggle-border: #C4CCC1;
+    --toggle-icon: #1D7039;
+    --toggle-hover-bg: #E9F1EA;
+    --toggle-hover-border: #8FA592;
+
+    --tt-bg: #1A1F1C;
+    --tt-text: #F1F4EF;
+    --tt-sub: #C9D1C9;
+    --tt-ring: transparent;
+    --tt-shadow: rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="dark"] {
+    --page-bg: #141715;
+    --card-bg: #1D211F;
+    --card-border: #2F3531;
+    --card-shadow: rgba(0, 0, 0, 0.35);
+    --accent-bar: #4FB873;
+    --divider: #343A36;
+    --panel-bg: #242926;
+    --panel-border: #353C37;
+
+    --text-strong: #EEF1EC;
+    --text-body: #C4CBC5;
+    --text-muted: #AEB6AF;     /* 7.9:1 on card */
+    --accent-text: #7FDB9A;    /* 9.7:1 on card */
+
+    --input-bg: #1A1E1C;
+    --input-border: #4C554F;
+    --input-border-hover: #6F7A72;
+    --option-active-bg: #2D3D32;
+    --focus: #7FDB9A;
+
+    --sea: #191C1A;
+    --land: #2A302C;
+    --land-edge: #5E6961;
+    --area-edge: #3B433E;
+    --green-soft: #3D6448;     /* other NParks green space */
+    --green-strong: #6FD08C;   /* green inside the selected circle: 7.1:1 on land */
+    --ring: #F4F7F2;
+    --station: #A3ACA5;        /* 5.8:1 on land */
+    --station-ring: #1D211F;
+
+    --dot: #7E8780;            /* 4.4:1 on card */
+    --dot-selected: #6FD08C;
+    --grid: #2C322E;
+    --axis: #59625C;
+    --median: #A3ACA5;
+
+    --btn-bg: #242926;
+    --btn-border: #47504A;
+    --btn-hover-bg: #2F3832;
+
+    --toggle-bg: #242926;
+    --toggle-border: #47504A;
+    --toggle-icon: #7FDB9A;
+    --toggle-hover-bg: #2D3A31;
+    --toggle-hover-border: #6F8A76;
+
+    --tt-bg: #2A302C;
+    --tt-text: #F1F4EF;
+    --tt-sub: #C9D1C9;
+    --tt-ring: #4A534D;
+    --tt-shadow: rgba(0, 0, 0, 0.5);
+}
+
+/* Theme toggle (top-right of the card) */
+.theme-toggle {
+    position: absolute;
+    top: 30px;
+    right: 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--toggle-border);
+    background: var(--toggle-bg);
+    color: var(--toggle-icon);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+}
+.theme-toggle:hover {
+    background: var(--toggle-hover-bg);
+    border-color: var(--toggle-hover-border);
+}
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+.theme-toggle svg {
+    display: block;
+}
+/* Shows the theme a click switches to: moon in light mode, sun in dark mode */
+.theme-toggle .icon-sun {
+    display: none;
+}
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+    display: block;
+}
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+    display: none;
+}
+
+body {
+    background-color: var(--page-bg);
+    font-family: 'InterCustom', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text-strong);
+    line-height: 1.45;
+    padding: 24px 24px 48px 24px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures where numbers need to line up */
+.option-pct,
+.callout-pct,
+.callout-facts,
+.tt-num,
+.swarm-svg text,
+.median-label {
+    font-feature-settings: "tnum" 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.dashboard-card {
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 3px;
+    padding: 32px 36px;
+    position: relative;
+    box-shadow: 0 4px 20px var(--card-shadow);
+}
+.dashboard-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent-bar);
+}
+
+/* Header */
+.dashboard-header {
+    border-bottom: 1px solid var(--divider);
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+}
+.main-title {
+    font-family: 'GelasioCustom', Georgia, serif;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-strong);
+    letter-spacing: -0.015em;
+    margin-bottom: 8px;
+    padding-right: 44px; /* keeps the title clear of the theme toggle */
+}
+.subtitle {
+    font-size: 16px;
+    color: var(--text-body);
+    line-height: 1.45;
+    max-width: 860px;
+}
+
+/* Controls */
+.controls-section {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    padding: 20px 24px;
+    border-radius: 4px;
+    margin-bottom: 24px;
+}
+.control-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent-text);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+.combo {
+    position: relative;
+    max-width: 480px;
+}
+.combo-input {
+    width: 100%;
+    font: inherit;
+    font-size: 16px; /* 16px stops iOS zooming into the field */
+    color: var(--text-strong);
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 4px;
+    padding: 10px 42px 10px 38px;
+    line-height: 1.4;
+}
+.combo-input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+.combo-input:hover {
+    border-color: var(--input-border-hover);
+}
+.combo-input:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+    border-color: var(--input-border-hover);
+}
+.combo-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+.combo-clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 4px;
+}
+.combo-clear:hover {
+    color: var(--text-strong);
+}
+.combo-clear:focus-visible {
+    outline: 2px solid var(--focus);
+}
+.combo-list {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    max-height: 300px;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 4px;
+    box-shadow: 0 8px 24px var(--card-shadow);
+    padding: 4px 0;
+}
+.combo-option {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 14px;
+    font-size: 15px;
+    color: var(--text-strong);
+    cursor: pointer;
+}
+.combo-option[aria-selected="true"],
+.combo-option:hover {
+    background: var(--option-active-bg);
+}
+.option-pct {
+    color: var(--text-muted);
+    font-size: 14px;
+    white-space: nowrap;
+}
+.combo-status {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    min-height: 0;
+}
+.combo-status:empty {
+    display: none;
+}
+
+/* Main row: map (2/3) and callout (1/3) */
+.main-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 24px;
+    margin-bottom: 28px;
+}
+.map-wrap {
+    position: relative;
+}
+.map-frame {
+    position: relative;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--sea);
+}
+.map-svg {
+    display: block;
+    width: 100%;
+    cursor: grab;
+}
+.map-svg.is-dragging {
+    cursor: grabbing;
+}
+.map-svg.is-over-dot {
+    cursor: pointer;
+}
+.map-land {
+    fill: var(--land);
+    stroke: var(--land-edge);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.map-areas {
+    fill: none;
+    stroke: var(--area-edge);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+}
+.map-green {
+    fill: var(--green-soft);
+    stroke: none;
+}
+.map-green-in {
+    fill: var(--green-strong);
+    stroke: none;
+}
+.map-ring {
+    fill: none;
+    stroke: var(--ring);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+.map-station {
+    fill: var(--station);
+    stroke: var(--station-ring);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+.map-station.is-hover {
+    fill: var(--text-strong);
+}
+.map-station-selected {
+    fill: var(--green-strong);
+    stroke: var(--ring);
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+}
+.map-buttons {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-end;
+}
+.map-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-strong);
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 1px 4px var(--card-shadow);
+}
+.map-btn.icon {
+    font-size: 20px;
+    line-height: 1;
+    padding: 0;
+    width: 36px;
+}
+.map-btn:hover {
+    background: var(--btn-hover-bg);
+}
+.map-btn:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+}
+.map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--text-body);
+}
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.legend-item svg {
+    flex: none;
+}
+.map-hint {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* Callout */
+.callout {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 22px 24px;
+    align-self: start;
+}
+.callout-kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+    margin-bottom: 6px;
+}
+.callout-name {
+    font-family: 'GelasioCustom', Georgia, serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-strong);
+    margin-bottom: 14px;
+}
+.callout-pct {
+    font-family: 'GelasioCustom', Georgia, serif;
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-strong);
+    letter-spacing: -0.02em;
+}
+.callout-pct-label {
+    font-size: 16px;
+    color: var(--text-body);
+    margin-top: 6px;
+    margin-bottom: 18px;
+}
+.callout-facts {
+    border-top: 1px solid var(--divider);
+    padding-top: 14px;
+    font-size: 15px;
+    color: var(--text-body);
+    line-height: 1.5;
+}
+.callout-facts p {
+    margin-bottom: 10px;
+}
+.callout-facts p:last-child {
+    margin-bottom: 0;
+}
+.callout-facts strong {
+    color: var(--text-strong);
+    font-weight: 700;
+}
+.callout-more {
+    font: inherit;
+    font-size: 14px;
+    color: var(--accent-text);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.callout-more:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+.callout-prompt {
+    font-size: 16px;
+    color: var(--text-body);
+    line-height: 1.5;
+}
+.callout-prompt p {
+    margin-bottom: 12px;
+}
+.callout-prompt p:last-child {
+    margin-bottom: 0;
+}
+
+/* Beeswarm */
+.swarm-section {
+    margin-bottom: 4px;
+}
+.section-title {
+    font-family: 'GelasioCustom', Georgia, serif;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-strong);
+    margin-bottom: 4px;
+}
+.section-sub {
+    font-size: 15px;
+    color: var(--text-body);
+    margin-bottom: 8px;
+}
+.swarm-svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+}
+.swarm-grid line {
+    stroke: var(--grid);
+    stroke-width: 1;
+}
+.swarm-axis text {
+    fill: var(--text-muted);
+    font-size: 13px;
+}
+.swarm-axis line,
+.swarm-axis path {
+    stroke: var(--axis);
+}
+.swarm-axis-title {
+    fill: var(--text-muted);
+    font-size: 13px;
+}
+.swarm-dot {
+    fill: var(--dot);
+    stroke: var(--card-bg);
+    stroke-width: 1;
+}
+.swarm-dot.is-hover {
+    fill: var(--text-strong);
+}
+.swarm-dot-selected {
+    fill: var(--dot-selected);
+    stroke: var(--ring);
+    stroke-width: 2.5;
+}
+.swarm-label {
+    fill: var(--text-strong);
+    font-size: 14px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: var(--card-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+.median-line {
+    stroke: var(--median);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+.median-label {
+    fill: var(--text-muted);
+    font-size: 13px;
+}
+
+/* Tooltip (one floating layer, never clipped) */
+#tooltip {
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
+    max-width: 280px;
+    font-size: 14px;
+    line-height: 1.35;
+    padding: 8px 12px;
+    border-radius: 5px;
+    background: var(--tt-bg);
+    color: var(--tt-text);
+    box-shadow: 0 0 0 1px var(--tt-ring), 0 4px 18px var(--tt-shadow);
+    display: none;
+}
+#tooltip.visible {
+    display: block;
+}
+.tt-name {
+    font-size: 15px;
+    font-weight: 700;
+}
+.tt-num {
+    color: var(--tt-sub);
+}
+
+/* Footer */
+.dashboard-footer {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid var(--divider);
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+.dashboard-footer p {
+    margin-bottom: 10px;
+}
+.dashboard-footer p:last-child {
+    margin-bottom: 0;
+}
+.dashboard-footer .footer-heading {
+    font-weight: 700;
+    color: var(--text-body);
+    margin-bottom: 4px;
+}
+.dashboard-footer ul {
+    margin: 0 0 12px 20px;
+}
+.dashboard-footer li {
+    margin-bottom: 4px;
+}
+.dashboard-footer a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+.dashboard-footer a:hover {
+    text-decoration-thickness: 2px;
+}
+.dashboard-footer a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+/* -------------------------------------------------------------
+   RESPONSIVE LAYOUT
+   ------------------------------------------------------------- */
+@media (max-width: 860px) {
+    /* Stack: search, map, callout, beeswarm, footer */
+    .main-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+}
+@media (max-width: 640px) {
+    body {
+        padding: 12px 0 36px 0;
+    }
+    .dashboard-card {
+        width: 100%;
+        margin: 0;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        padding: 20px 14px;
+    }
+    .main-title {
+        font-size: 24px;
+    }
+    .theme-toggle {
+        top: 18px;
+        right: 14px;
+    }
+    .subtitle {
+        font-size: 15px;
+    }
+    .controls-section {
+        padding: 16px 14px;
+    }
+    .callout {
+        padding: 18px 16px;
+    }
+    .callout-name {
+        font-size: 22px;
+    }
+    .callout-pct {
+        font-size: 44px;
+    }
+    .section-title {
+        font-size: 18px;
+    }
+    .map-legend {
+        font-size: 13px;
+        gap: 6px 14px;
+    }
+    #tooltip {
+        max-width: calc(100vw - 20px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
+</style>
+</head>
+<body>
+
+<main class="dashboard-card">
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light theme">
+        <svg class="icon-sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M10 1.8v2.2M10 16v2.2M1.8 10h2.2M16 10h2.2M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <path d="M16.5 12.3A7 7 0 0 1 7.7 3.5a7 7 0 1 0 8.8 8.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+    </button>
+
+    <header class="dashboard-header">
+        <h1 class="main-title">How much green space is within a 10-minute walk of your MRT station?</h1>
+        <p class="subtitle">Pick any station, whether near home, near work, or somewhere you've never been, and see the parks and nature areas within walking distance, and how it compares with every other station.</p>
+    </header>
+
+    <section class="controls-section" aria-label="Station search">
+        <label class="control-label" for="station-search" id="station-search-label">Find a station</label>
+        <div class="combo">
+            <svg class="combo-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M12.6 12.6l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <input id="station-search" class="combo-input" type="text"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="station-listbox" aria-describedby="search-help"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="Type a station name, e.g. Bishan">
+            <button type="button" class="combo-clear" id="search-clear" aria-label="Clear search" hidden>&times;</button>
+            <ul id="station-listbox" class="combo-list" role="listbox" aria-labelledby="station-search-label" hidden></ul>
+        </div>
+        <p id="search-help" class="visually-hidden">Use the up and down arrow keys to move through matching stations, Enter to choose one, and Escape to close the list.</p>
+        <p id="search-status" class="combo-status" aria-live="polite"></p>
+    </section>
+
+    <div class="main-row">
+        <section class="map-wrap" aria-label="Map">
+            <div class="map-frame" id="map-frame">
+                <svg class="map-svg" id="map" role="img" aria-label="Map of Singapore showing NParks parks and nature areas in green and MRT stations as dots."></svg>
+                <div class="map-buttons">
+                    <button type="button" class="map-btn icon" id="zoom-in" aria-label="Zoom in">+</button>
+                    <button type="button" class="map-btn icon" id="zoom-out" aria-label="Zoom out">&minus;</button>
+                    <button type="button" class="map-btn" id="zoom-reset">Whole island</button>
+                </div>
+            </div>
+            <div class="map-legend" aria-label="Map legend">
+                <span class="legend-item">
+                    <svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-strong)"/></svg>
+                    Green space counted for the selected station
+                </span>
+                <span class="legend-item">
+                    <svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-soft)"/></svg>
+                    Other NParks green space
+                </span>
+                <span class="legend-item">
+                    <svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" style="fill: none; stroke: var(--ring); stroke-width: 2"/></svg>
+                    800 m circle (10-minute walk)
+                </span>
+                <span class="legend-item">
+                    <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="3.5" style="fill: var(--station); stroke: var(--station-ring)"/></svg>
+                    MRT station
+                </span>
+            </div>
+            <p class="map-hint" id="map-hint">Hover over a dot to see the station, and click it to select. Drag to move the map; use + and &minus; or Ctrl + scroll to zoom.</p>
+        </section>
+
+        <aside class="callout" id="callout" aria-live="polite" aria-label="Selected station"></aside>
+    </div>
+
+    <section class="swarm-section" aria-labelledby="swarm-title">
+        <h2 class="section-title" id="swarm-title">How every station compares</h2>
+        <p class="section-sub" id="swarm-sub">Each dot is one station. Further right means more green space within an 800 m circle. Up and down only keeps dots from overlapping.</p>
+        <div id="swarm-wrap">
+            <svg class="swarm-svg" id="swarm" role="img" aria-label="Dot chart of green space for every MRT station."></svg>
+        </div>
+    </section>
+
+    <footer class="dashboard-footer">
+        <p class="footer-heading">Notes:</p>
+        <ul>
+            <li>A "10-minute walk" is an 800 m straight-line distance from the station, not an actual walking route.</li>
+            <li>Green space means parks and nature areas managed by NParks only. Other greenery, such as streetside trees and estate gardens, isn't counted.</li>
+            <li>Circles around coastal stations include sea, so those stations may score lower.</li>
+            <li>Stations that haven't opened yet are left out. Bedok South, Sungei Bedok and Xilin are included (opening 26 Dec 2026).</li>
+            <li>Station locations are indicative, from URA's Master Plan. Each station's point is the centre of its outline in URA's data.</li>
+        </ul>
+        <p>Contains information from <a href="https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view" target="_blank" rel="noopener noreferrer">Parks and Nature Reserves</a> (NParks), <a href="https://data.gov.sg/datasets/d_6f5107a8cf6c9a32439cffbfa9013423/view" target="_blank" rel="noopener noreferrer">Amendment to Master Plan 2025 Rail Station Layer</a> (URA) and <a href="https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view" target="_blank" rel="noopener noreferrer">Master Plan 2025 Planning Area Boundary (No Sea)</a> (URA), accessed on 2 December 2026 via data.gov.sg, which is made available under the terms of the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Singapore Open Data Licence version 1.0</a>.</p>
+        <p>Built by Ryan Tan with AI assistance (Claude Code). Code on <a href="https://github.com/isoryan" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+    </footer>
+</main>
+
+<div id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+<script src="lib/d3.v7.min.js"></script>
+<script src="data/processed/stations.js"></script>
+<script src="data/processed/basemap.js"></script>
+<script src="data/processed/greenspace.js"></script>
+<script src="data/processed/clipped.js"></script>
+<script src="data/processed/rings.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    // -------------------------------------------------------------
+    // DATA
+    // -------------------------------------------------------------
+    const META = window.STATIONS.meta;
+    const STATIONS = window.STATIONS.stations;
+    const SCALE = META.coordScale;
+    const N = STATIONS.length;
+    const byId = new Map(STATIONS.map(s => [s.id, s]));
+
+    // Coordinates are stored as integer deltas (see scripts/build_data.py)
+    function decodeRing(flat) {
+        const out = new Array(flat.length / 2);
+        let x = 0, y = 0;
+        for (let i = 0, j = 0; i < flat.length; i += 2, j++) {
+            x += flat[i];
+            y += flat[i + 1];
+            out[j] = [x / SCALE, y / SCALE];
+        }
+        return out;
+    }
+    function decodePolys(polys) {
+        return { type: 'MultiPolygon', coordinates: polys.map(p => p.map(decodeRing)) };
+    }
+
+    const island = decodePolys(window.BASEMAP.island);
+    const areas = { type: 'GeometryCollection', geometries: window.BASEMAP.areas.map(decodePolys) };
+    const greenAll = decodePolys(window.GREENSPACE);
+    const clippedCache = new Map();
+    const ringCache = new Map();
+    function clippedFor(id) {
+        if (!clippedCache.has(id)) {
+            clippedCache.set(id, window.CLIPPED[id] ? decodePolys(window.CLIPPED[id]) : null);
+        }
+        return clippedCache.get(id);
+    }
+    function ringFor(id) {
+        if (!ringCache.has(id)) {
+            ringCache.set(id, { type: 'LineString', coordinates: decodeRing(window.RINGS[id]) });
+        }
+        return ringCache.get(id);
+    }
+
+    const sortedPct = STATIONS.map(s => s.pct).sort((a, b) => a - b);
+    const median = d3.median(sortedPct);
+    const zeroCount = STATIONS.filter(s => s.pct === 0).length;
+    const maxPct = sortedPct[sortedPct.length - 1];
+
+    // -------------------------------------------------------------
+    // FORMATTING
+    // -------------------------------------------------------------
+    const fmtPct = v => (v === 0 ? '0' : v.toFixed(1)) + '%';
+    const fmtHa = v => (v === 0 ? '0' : v < 0.1 ? '<0.1' : v.toFixed(1)) + ' ha';
+    function joinList(items) {
+        if (items.length <= 1) return items.join('');
+        return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+    }
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+
+    // -------------------------------------------------------------
+    // THEME TOGGLE (dark by default; the viewer's choice is remembered)
+    // -------------------------------------------------------------
+    const themeToggle = document.getElementById('theme-toggle');
+    function currentTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    }
+    function syncThemeToggle() {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        themeToggle.setAttribute('aria-label', `Switch to ${next} theme`);
+    }
+    themeToggle.addEventListener('click', () => {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+            localStorage.setItem('green-dashboard-theme', next);
+        } catch (e) { /* storage unavailable: the choice lasts for this visit only */ }
+        syncThemeToggle();
+    });
+    syncThemeToggle();
+
+    // -------------------------------------------------------------
+    // STATE
+    // -------------------------------------------------------------
+    let selectedId = null;
+    let lastPointerType = 'mouse';
+    document.addEventListener('pointerdown', e => { lastPointerType = e.pointerType || 'mouse'; }, true);
+    const hitRadius = () => (lastPointerType === 'touch' ? 24 : 14);
+
+    // -------------------------------------------------------------
+    // TOOLTIP
+    // -------------------------------------------------------------
+    const tooltip = document.getElementById('tooltip');
+    function showTooltip(s, clientX, clientY) {
+        tooltip.innerHTML = `<div class="tt-name">${esc(s.name)}</div>` +
+            `<div class="tt-num">${fmtPct(s.pct)} green space</div>`;
+        tooltip.classList.add('visible');
+        const r = tooltip.getBoundingClientRect();
+        let x = clientX + 14;
+        let y = clientY - r.height - 12;
+        if (x + r.width > window.innerWidth - 8) x = clientX - r.width - 14;
+        if (x < 8) x = 8;
+        if (y < 8) y = clientY + 16;
+        tooltip.style.left = x + 'px';
+        tooltip.style.top = y + 'px';
+    }
+    function hideTooltip() {
+        tooltip.classList.remove('visible');
+    }
+    window.addEventListener('scroll', hideTooltip, { passive: true });
+
+    // -------------------------------------------------------------
+    // MAP
+    // -------------------------------------------------------------
+    const mapFrame = document.getElementById('map-frame');
+    const mapSvg = d3.select('#map');
+    const zoomLayer = mapSvg.append('g');
+    const gLand = zoomLayer.append('path').attr('class', 'map-land');
+    const gAreas = zoomLayer.append('path').attr('class', 'map-areas');
+    const gGreen = zoomLayer.append('path').attr('class', 'map-green');
+    const gGreenIn = zoomLayer.append('path').attr('class', 'map-green-in');
+    const gRing = zoomLayer.append('path').attr('class', 'map-ring');
+    const gDots = zoomLayer.append('g');
+    const gSelDot = zoomLayer.append('circle').attr('class', 'map-station-selected').style('display', 'none');
+
+    const projection = d3.geoMercator();
+    const geoPath = d3.geoPath(projection);
+    let mapW = 0, mapH = 0, delaunay = null, points = [], hoverMapIdx = -1;
+    const DOT_R = 3.2, SEL_R = 7;
+
+    const zoom = d3.zoom()
+        .scaleExtent([1, 60])
+        // Mouse: drag to pan, Ctrl/Cmd + wheel to zoom (plain wheel scrolls the page).
+        // Touch: one finger scrolls the page; two fingers pan and pinch.
+        .filter(event => {
+            if (event.type === 'wheel') return event.ctrlKey || event.metaKey;
+            if (event.type === 'touchstart') return event.touches.length > 1;
+            if (event.type === 'dblclick') return false;
+            return !event.button;
+        })
+        .on('start', e => { if (e.sourceEvent && e.sourceEvent.type === 'mousedown') mapSvg.classed('is-dragging', true); })
+        .on('zoom', e => {
+            zoomLayer.attr('transform', e.transform);
+            const k = e.transform.k;
+            gDots.selectAll('circle').attr('r', DOT_R / k);
+            gSelDot.attr('r', SEL_R / k);
+            hideTooltip();
+        })
+        .on('end', () => mapSvg.classed('is-dragging', false));
+    mapSvg.call(zoom);
+    // Let the browser scroll the page with one finger; pinch comes to the map
+    mapSvg.style('touch-action', 'pan-x pan-y');
+
+    if (coarsePointer) {
+        document.getElementById('map-hint').innerHTML =
+            'Tap a dot to select a station. Use two fingers to move the map, or the + and &minus; buttons to zoom.';
+    }
+
+    function renderMap() {
+        mapW = Math.round(mapFrame.clientWidth);
+        mapH = Math.round(mapW * (mapW < 600 ? 0.78 : 0.62));
+        mapSvg.attr('viewBox', `0 0 ${mapW} ${mapH}`).attr('height', mapH);
+        const pad = Math.max(10, mapW * 0.02);
+        projection.fitExtent([[pad, pad], [mapW - pad, mapH - pad]], island);
+
+        gLand.attr('d', geoPath(island));
+        gAreas.attr('d', geoPath(areas));
+        gGreen.attr('d', geoPath(greenAll));
+
+        points = STATIONS.map(s => projection([s.lon, s.lat]));
+        delaunay = d3.Delaunay.from(points);
+        gDots.selectAll('circle')
+            .data(STATIONS, d => d.id)
+            .join('circle')
+            .attr('class', 'map-station')
+            .attr('cx', (d, i) => points[i][0])
+            .attr('cy', (d, i) => points[i][1]);
+
+        zoom.extent([[0, 0], [mapW, mapH]])
+            .translateExtent([[-mapW * 0.3, -mapH * 0.3], [mapW * 1.3, mapH * 1.3]]);
+        updateMapSelection(false);
+        if (!selectedId) mapSvg.call(zoom.transform, d3.zoomIdentity);
+    }
+
+    function updateMapSelection(animate) {
+        const s = selectedId ? byId.get(selectedId) : null;
+        if (!s) {
+            gGreenIn.attr('d', null);
+            gRing.attr('d', null);
+            gSelDot.style('display', 'none');
+            return;
+        }
+        const clip = clippedFor(s.id);
+        gGreenIn.attr('d', clip ? geoPath(clip) : null);
+        gRing.attr('d', geoPath(ringFor(s.id)));
+        const p = projection([s.lon, s.lat]);
+        const k = d3.zoomTransform(mapSvg.node()).k;
+        gSelDot.style('display', null).attr('cx', p[0]).attr('cy', p[1]).attr('r', SEL_R / k);
+        zoomToStation(s, animate);
+    }
+
+    function zoomToStation(s, animate) {
+        const [[x0, y0], [x1, y1]] = geoPath.bounds(ringFor(s.id));
+        const k = Math.min(60, 0.84 / Math.max((x1 - x0) / mapW, (y1 - y0) / mapH));
+        const t = d3.zoomIdentity
+            .translate(mapW / 2 - k * (x0 + x1) / 2, mapH / 2 - k * (y0 + y1) / 2)
+            .scale(k);
+        if (animate && !reduceMotion) {
+            mapSvg.transition().duration(900).call(zoom.transform, t);
+        } else {
+            mapSvg.call(zoom.transform, t);
+        }
+    }
+
+    function nearestMapStation(event) {
+        const [mx, my] = d3.pointer(event, mapSvg.node());
+        const t = d3.zoomTransform(mapSvg.node());
+        const [bx, by] = t.invert([mx, my]);
+        const i = delaunay.find(bx, by);
+        if (i < 0) return -1;
+        const dx = t.applyX(points[i][0]) - mx;
+        const dy = t.applyY(points[i][1]) - my;
+        return Math.hypot(dx, dy) <= hitRadius() ? i : -1;
+    }
+    function setMapHover(i) {
+        if (i === hoverMapIdx) return;
+        hoverMapIdx = i;
+        gDots.selectAll('circle').classed('is-hover', (d, j) => j === i);
+        mapSvg.classed('is-over-dot', i >= 0);
+    }
+    mapSvg.on('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        const i = nearestMapStation(event);
+        setMapHover(i);
+        if (i >= 0) showTooltip(STATIONS[i], event.clientX, event.clientY);
+        else hideTooltip();
+    });
+    mapSvg.on('pointerleave', () => { setMapHover(-1); hideTooltip(); });
+    mapSvg.on('click', event => {
+        const i = nearestMapStation(event);
+        if (i < 0) { hideTooltip(); return; }
+        select(STATIONS[i].id, { animate: true });
+        if (lastPointerType === 'touch') {
+            // After the zoom the station sits in the middle of the map
+            const r = mapSvg.node().getBoundingClientRect();
+            showTooltip(STATIONS[i], r.left + r.width / 2, r.top + r.height / 2 - 6);
+        }
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => {
+        mapSvg.transition().duration(reduceMotion ? 0 : 300).call(zoom.scaleBy, 1.8);
+    });
+    document.getElementById('zoom-out').addEventListener('click', () => {
+        mapSvg.transition().duration(reduceMotion ? 0 : 300).call(zoom.scaleBy, 1 / 1.8);
+    });
+    document.getElementById('zoom-reset').addEventListener('click', () => {
+        mapSvg.transition().duration(reduceMotion ? 0 : 750).call(zoom.transform, d3.zoomIdentity);
+    });
+
+    // -------------------------------------------------------------
+    // CALLOUT
+    // -------------------------------------------------------------
+    const callout = document.getElementById('callout');
+    let showAllParks = false;
+    const PARKS_SHOWN = 5;
+
+    function rankSentence(s) {
+        if (s.pct === 0) {
+            return `It has the lowest score, shared with ${zeroCount - 1} other stations.`;
+        }
+        if (s.below === N - 1) {
+            return `That's <strong>the most of all ${N} stations</strong>.`;
+        }
+        return `That's <strong>more than ${s.pctile}% of stations</strong>.`;
+    }
+    function parksSentence(s) {
+        if (!s.parks.length) {
+            return 'There are no NParks parks or nature areas within 800 m.';
+        }
+        const names = s.parks.map(p => esc(p.name));
+        if (names.length <= PARKS_SHOWN + 1 || showAllParks) {
+            return `Includes parts of ${joinList(names)}.`;
+        }
+        const rest = names.length - PARKS_SHOWN;
+        return `Includes parts of ${names.slice(0, PARKS_SHOWN).join(', ')} and ` +
+            `<button type="button" class="callout-more" id="more-parks" aria-expanded="false">${rest} more</button>.`;
+    }
+
+    function renderCallout() {
+        const s = selectedId ? byId.get(selectedId) : null;
+        if (!s) {
+            callout.innerHTML = `
+                <p class="callout-kicker">Pick a station</p>
+                <div class="callout-prompt">
+                    <p>Search for a station above, or click any dot on the map or the chart below.</p>
+                    <p>You'll see how much of the area within a 10-minute walk is park or nature area, and which parks those are.</p>
+                    <p>The typical (median) station has <strong>${fmtPct(median)}</strong> of its 800 m circle in green space.</p>
+                </div>`;
+            return;
+        }
+        callout.innerHTML = `
+            <p class="callout-kicker">Selected station</p>
+            <h2 class="callout-name">${esc(s.name)}</h2>
+            <div class="callout-pct">${fmtPct(s.pct)}</div>
+            <p class="callout-pct-label">of the area within a 10-minute walk is green space</p>
+            <div class="callout-facts">
+                <p><strong>${fmtHa(s.ha)}</strong> of green space in the ${Math.round(META.circleHa)} ha circle. ${rankSentence(s)}</p>
+                <p>${parksSentence(s)}</p>
+            </div>`;
+        const more = document.getElementById('more-parks');
+        if (more) {
+            more.addEventListener('click', () => {
+                showAllParks = true;
+                renderCallout();
+            });
+        }
+    }
+
+    // -------------------------------------------------------------
+    // BEESWARM
+    // -------------------------------------------------------------
+    const swarmWrap = document.getElementById('swarm-wrap');
+    const swarmSvg = d3.select('#swarm');
+    let swarmNodes = [], swarmDelaunay = null, swarmHoverIdx = -1, swarmX = null;
+
+    function renderSwarm() {
+        const width = Math.round(swarmWrap.clientWidth);
+        const small = width < 560;
+        const r = small ? 3.6 : 4.6;
+        const margin = { top: 34, right: small ? 12 : 20, bottom: 46, left: small ? 12 : 20 };
+        const xMax = Math.ceil(maxPct / 10) * 10;
+        swarmX = d3.scaleLinear([0, xMax], [margin.left + r * 3, width - margin.right]);
+
+        swarmNodes = STATIONS.map(s => ({ s, x: swarmX(s.pct), y: 0 }));
+        const sim = d3.forceSimulation(swarmNodes)
+            .force('x', d3.forceX(d => swarmX(d.s.pct)).strength(1))
+            .force('y', d3.forceY(0).strength(0.06))
+            .force('collide', d3.forceCollide(r + 0.9).iterations(3))
+            .stop();
+        for (let i = 0; i < 260; i++) sim.tick();
+
+        const extent = d3.max(swarmNodes, d => Math.abs(d.y)) + r + 2;
+        const plotH = Math.max(80, extent * 2);
+        const height = margin.top + plotH + margin.bottom;
+        const cy = margin.top + plotH / 2;
+        swarmNodes.forEach(d => { d.sy = cy + d.y; });
+
+        swarmSvg.attr('viewBox', `0 0 ${width} ${height}`).attr('height', height);
+        swarmSvg.selectAll('*').remove();
+
+        const ticks = swarmX.ticks(small ? 4 : 6);
+        swarmSvg.append('g').attr('class', 'swarm-grid')
+            .selectAll('line').data(ticks).join('line')
+            .attr('x1', d => swarmX(d)).attr('x2', d => swarmX(d))
+            .attr('y1', margin.top - 6).attr('y2', margin.top + plotH);
+
+        const axis = swarmSvg.append('g').attr('class', 'swarm-axis')
+            .attr('transform', `translate(0,${margin.top + plotH})`)
+            .call(d3.axisBottom(swarmX).tickValues(ticks).tickFormat(d => d + '%').tickSizeOuter(0));
+        axis.select('.domain').remove();
+        swarmSvg.append('text').attr('class', 'swarm-axis-title')
+            .attr('x', swarmX(0)).attr('y', height - 6)
+            .text(small ? 'Green space, % of the 800 m circle' : 'Green space as % of the area within 800 m of the station');
+
+        // Median marker
+        const mx = swarmX(median);
+        swarmSvg.append('line').attr('class', 'median-line')
+            .attr('x1', mx).attr('x2', mx).attr('y1', margin.top - 6).attr('y2', margin.top + plotH);
+        swarmSvg.append('text').attr('class', 'median-label')
+            .attr('x', mx + 5).attr('y', margin.top - 10)
+            .text(`Median ${fmtPct(median)}`);
+
+        swarmSvg.append('g').selectAll('circle').data(swarmNodes).join('circle')
+            .attr('class', 'swarm-dot')
+            .attr('cx', d => d.x).attr('cy', d => d.sy).attr('r', r);
+
+        swarmSvg.append('circle').attr('class', 'swarm-dot-selected').attr('id', 'swarm-sel')
+            .attr('r', r + 2.5).style('display', 'none');
+        swarmSvg.append('text').attr('class', 'swarm-label').attr('id', 'swarm-label').style('display', 'none');
+
+        swarmDelaunay = d3.Delaunay.from(swarmNodes, d => d.x, d => d.sy);
+        swarmHoverIdx = -1;
+        updateSwarmSelection();
+
+        swarmSvg.attr('aria-label',
+            `Dot chart of green space within 800 m for all ${N} stations, from 0% to ${fmtPct(maxPct)}. ` +
+            `The median is ${fmtPct(median)}.`);
+    }
+
+    function updateSwarmSelection() {
+        const sel = swarmSvg.select('#swarm-sel');
+        const label = swarmSvg.select('#swarm-label');
+        const node = swarmNodes.find(d => d.s.id === selectedId);
+        if (!node) {
+            sel.style('display', 'none');
+            label.style('display', 'none');
+            return;
+        }
+        sel.style('display', null).attr('cx', node.x).attr('cy', node.sy);
+        const width = swarmSvg.node().viewBox.baseVal.width;
+        // Label above the swarm, anchored so it never runs off either edge
+        const anchor = node.x < width * 0.2 ? 'start' : node.x > width * 0.8 ? 'end' : 'middle';
+        label.style('display', null)
+            .attr('text-anchor', anchor)
+            .attr('x', node.x)
+            .attr('y', 16)
+            .text(`${node.s.name} ${fmtPct(node.s.pct)}`);
+        // Keep the label clear of the median label: drop the median label when they'd collide
+        const medLabel = swarmSvg.select('.median-label');
+        const lb = label.node().getBBox();
+        const mb = medLabel.node().getBBox();
+        const overlap = !(lb.x + lb.width < mb.x - 4 || mb.x + mb.width < lb.x - 4) &&
+            !(lb.y + lb.height < mb.y || mb.y + mb.height < lb.y);
+        medLabel.style('display', overlap ? 'none' : null);
+        // Thin leader line from label to dot
+        swarmSvg.selectAll('.swarm-leader').remove();
+        swarmSvg.insert('line', '#swarm-sel').attr('class', 'swarm-leader')
+            .attr('x1', node.x).attr('x2', node.x)
+            .attr('y1', 21).attr('y2', node.sy - 8)
+            .style('stroke', 'var(--text-muted)').style('stroke-width', 1);
+    }
+
+    function nearestSwarm(event) {
+        const [mx, my] = d3.pointer(event, swarmSvg.node());
+        // viewBox matches the CSS size, so pointer units are screen pixels
+        const i = swarmDelaunay.find(mx, my);
+        if (i < 0) return -1;
+        const d = swarmNodes[i];
+        return Math.hypot(d.x - mx, d.sy - my) <= hitRadius() ? i : -1;
+    }
+    function setSwarmHover(i) {
+        if (i === swarmHoverIdx) return;
+        swarmHoverIdx = i;
+        swarmSvg.selectAll('.swarm-dot').classed('is-hover', (d, j) => j === i);
+        swarmSvg.style('cursor', i >= 0 ? 'pointer' : null);
+    }
+    swarmSvg.on('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        const i = nearestSwarm(event);
+        setSwarmHover(i);
+        if (i >= 0) showTooltip(swarmNodes[i].s, event.clientX, event.clientY);
+        else hideTooltip();
+    });
+    swarmSvg.on('pointerleave', () => { setSwarmHover(-1); hideTooltip(); });
+    swarmSvg.on('click', event => {
+        const i = nearestSwarm(event);
+        if (i < 0) { hideTooltip(); return; }
+        const s = swarmNodes[i].s;
+        select(s.id, { animate: true });
+        if (lastPointerType === 'touch') showTooltip(s, event.clientX, event.clientY);
+    });
+
+    // -------------------------------------------------------------
+    // SEARCH COMBOBOX (ARIA 1.2 combobox with listbox popup)
+    // -------------------------------------------------------------
+    const input = document.getElementById('station-search');
+    const listbox = document.getElementById('station-listbox');
+    const clearBtn = document.getElementById('search-clear');
+    const status = document.getElementById('search-status');
+    let matches = [], activeIndex = -1;
+
+    const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const searchIndex = STATIONS.map(s => ({
+        s,
+        full: norm(s.name),
+        words: s.name.toLowerCase().split(/[\s-]+/).map(norm),
+    }));
+
+    function findMatches(q) {
+        const nq = norm(q);
+        if (!nq) return [];
+        const starts = [], wordStarts = [], contains = [];
+        for (const e of searchIndex) {
+            if (e.full.startsWith(nq)) starts.push(e.s);
+            else if (e.words.some(w => w.startsWith(nq))) wordStarts.push(e.s);
+            else if (e.full.includes(nq)) contains.push(e.s);
+        }
+        return starts.concat(wordStarts, contains);
+    }
+
+    function openList() {
+        listbox.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    }
+    function closeList() {
+        listbox.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activeIndex = -1;
+    }
+    function renderOptions() {
+        listbox.innerHTML = matches.map((s, i) =>
+            `<li class="combo-option" role="option" id="opt-${s.id}" data-id="${s.id}" aria-selected="${i === activeIndex}">` +
+            `<span>${esc(s.name)}</span><span class="option-pct">${fmtPct(s.pct)}</span></li>`).join('');
+        if (activeIndex >= 0) {
+            const el = document.getElementById('opt-' + matches[activeIndex].id);
+            input.setAttribute('aria-activedescendant', el.id);
+            el.scrollIntoView({ block: 'nearest' });
+        } else {
+            input.removeAttribute('aria-activedescendant');
+        }
+    }
+    function updateFromInput() {
+        const q = input.value;
+        clearBtn.hidden = q.length === 0;
+        matches = findMatches(q);
+        activeIndex = -1;
+        if (!q.trim()) {
+            closeList();
+            status.textContent = '';
+            return;
+        }
+        if (!matches.length) {
+            closeList();
+            status.textContent = `No station matches "${q.trim()}". Only MRT stations that are open, or opening on 26 Dec 2026, are included.`;
+            return;
+        }
+        status.textContent = '';
+        renderOptions();
+        openList();
+        // Screen readers hear the count; it isn't shown on screen
+        announce(`${matches.length} station${matches.length === 1 ? '' : 's'} found`);
+    }
+    const srAnnounce = document.createElement('div');
+    srAnnounce.className = 'visually-hidden';
+    srAnnounce.setAttribute('aria-live', 'polite');
+    document.body.appendChild(srAnnounce);
+    let announceTimer = null;
+    function announce(text) {
+        clearTimeout(announceTimer);
+        announceTimer = setTimeout(() => { srAnnounce.textContent = text; }, 400);
+    }
+
+    function choose(s) {
+        input.value = s.name;
+        clearBtn.hidden = false;
+        status.textContent = '';
+        closeList();
+        select(s.id, { animate: true, fromSearch: true });
+    }
+
+    input.addEventListener('input', updateFromInput);
+    input.addEventListener('keydown', e => {
+        const open = !listbox.hidden;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!open) { matches = findMatches(input.value); if (!matches.length) return; openList(); }
+            activeIndex = (activeIndex + 1) % matches.length;
+            renderOptions();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!open) { matches = findMatches(input.value); if (!matches.length) return; openList(); }
+            activeIndex = activeIndex <= 0 ? matches.length - 1 : activeIndex - 1;
+            renderOptions();
+        } else if (e.key === 'Enter') {
+            if (open && activeIndex >= 0) {
+                e.preventDefault();
+                choose(matches[activeIndex]);
+            } else if (open && matches.length >= 1) {
+                e.preventDefault();
+                choose(matches[0]);
+            }
+        } else if (e.key === 'Escape') {
+            if (open) {
+                e.preventDefault();
+                closeList();
+            } else if (input.value) {
+                e.preventDefault();
+                input.value = '';
+                updateFromInput();
+            }
+        } else if (e.key === 'Tab') {
+            closeList();
+        }
+    });
+    // mousedown keeps focus in the input while choosing an option
+    listbox.addEventListener('mousedown', e => e.preventDefault());
+    listbox.addEventListener('click', e => {
+        const li = e.target.closest('.combo-option');
+        if (li) choose(byId.get(li.dataset.id));
+    });
+    input.addEventListener('blur', () => setTimeout(closeList, 120));
+    input.addEventListener('focus', () => {
+        if (input.value && selectedId && input.value === byId.get(selectedId).name) {
+            input.select();
+        }
+    });
+    clearBtn.addEventListener('click', () => {
+        input.value = '';
+        updateFromInput();
+        input.focus();
+    });
+
+    // -------------------------------------------------------------
+    // SELECTION
+    // -------------------------------------------------------------
+    function select(id, opts) {
+        opts = opts || {};
+        if (!byId.has(id)) return;
+        if (id !== selectedId) showAllParks = false;
+        selectedId = id;
+        const s = byId.get(id);
+        if (!opts.fromSearch) {
+            input.value = s.name;
+            clearBtn.hidden = false;
+            status.textContent = '';
+            closeList();
+        }
+        renderCallout();
+        updateMapSelection(!!opts.animate);
+        updateSwarmSelection();
+        try {
+            history.replaceState(null, '', '#' + id);
+        } catch (e) { /* file:// in some browsers: ignore */ }
+    }
+
+    // -------------------------------------------------------------
+    // INITIAL RENDER AND RESIZE
+    // -------------------------------------------------------------
+    renderMap();
+    renderSwarm();
+    renderCallout();
+    const fromHash = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if (byId.has(fromHash)) select(fromHash, { animate: false });
+
+    let lastMapW = mapFrame.clientWidth, lastSwarmW = swarmWrap.clientWidth, resizeTimer = null;
+    new ResizeObserver(() => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            if (mapFrame.clientWidth !== lastMapW) {
+                lastMapW = mapFrame.clientWidth;
+                renderMap();
+            }
+            if (swarmWrap.clientWidth !== lastSwarmW) {
+                lastSwarmW = swarmWrap.clientWidth;
+                renderSwarm();
+            }
+        }, 120);
+    }).observe(document.body);
+})();
+</script>
+</body>
+</html>
