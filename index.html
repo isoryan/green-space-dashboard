@@ -92,7 +92,6 @@
     --dot-selected: #1F7A3E;
     --grid: #E3E7DF;
     --axis: #A7AFA6;
-    --median: #6B736C;
 
     --btn-bg: #FFFFFF;
     --btn-border: #C4CCC1;
@@ -146,7 +145,6 @@
     --dot-selected: #6FD08C;
     --grid: #2C322E;
     --axis: #59625C;
-    --median: #A3ACA5;
 
     --btn-bg: #242926;
     --btn-border: #47504A;
@@ -218,8 +216,7 @@ body {
 .callout-pct,
 .callout-facts,
 .tt-num,
-.swarm-svg text,
-.median-label {
+.swarm-svg text {
     font-feature-settings: "tnum" 1;
     font-variant-numeric: tabular-nums;
 }
@@ -665,15 +662,6 @@ body {
     stroke-width: 4px;
     stroke-linejoin: round;
 }
-.median-line {
-    stroke: var(--median);
-    stroke-width: 1;
-    stroke-dasharray: 3 3;
-}
-.median-label {
-    fill: var(--text-muted);
-    font-size: 13px;
-}
 
 /* Tooltip (one floating layer, never clipped) */
 #tooltip {
@@ -877,7 +865,7 @@ body {
 
     <section class="swarm-section" aria-labelledby="swarm-title">
         <h2 class="section-title" id="swarm-title">How every station compares</h2>
-        <p class="section-sub" id="swarm-sub">Each dot is one station. Further right means more green space within an 800 m circle. Up and down only keeps dots from overlapping.</p>
+        <p class="section-sub" id="swarm-sub">Each dot is one station. Further right means more green space within an 800 m circle. Up and down only keeps dots from overlapping. <span id="swarm-median"></span></p>
         <div id="swarm-wrap">
             <svg class="swarm-svg" id="swarm" role="img" aria-label="Dot chart of green space for every MRT station."></svg>
         </div>
@@ -1275,14 +1263,6 @@ body {
             .attr('x', swarmX(0)).attr('y', height - 6)
             .text(small ? 'Green space, % of the 800 m circle' : 'Green space as % of the area within 800 m of the station');
 
-        // Median marker
-        const mx = swarmX(median);
-        swarmSvg.append('line').attr('class', 'median-line')
-            .attr('x1', mx).attr('x2', mx).attr('y1', margin.top - 6).attr('y2', margin.top + plotH);
-        swarmSvg.append('text').attr('class', 'median-label')
-            .attr('x', mx + 5).attr('y', margin.top - 10)
-            .text(`Median ${fmtPct(median)}`);
-
         swarmSvg.append('g').selectAll('circle').data(swarmNodes).join('circle')
             .attr('class', 'swarm-dot')
             .attr('cx', d => d.x).attr('cy', d => d.sy).attr('r', r);
@@ -1318,13 +1298,6 @@ body {
             .attr('x', node.x)
             .attr('y', 16)
             .text(`${node.s.name} ${fmtPct(node.s.pct)}`);
-        // Keep the label clear of the median label: drop the median label when they'd collide
-        const medLabel = swarmSvg.select('.median-label');
-        const lb = label.node().getBBox();
-        const mb = medLabel.node().getBBox();
-        const overlap = !(lb.x + lb.width < mb.x - 4 || mb.x + mb.width < lb.x - 4) &&
-            !(lb.y + lb.height < mb.y || mb.y + mb.height < lb.y);
-        medLabel.style('display', overlap ? 'none' : null);
         // Thin leader line from label to dot
         swarmSvg.selectAll('.swarm-leader').remove();
         swarmSvg.insert('line', '#swarm-sel').attr('class', 'swarm-leader')
@@ -1382,13 +1355,14 @@ body {
     function findMatches(q) {
         const nq = norm(q);
         if (!nq) return [];
-        const starts = [], wordStarts = [], contains = [];
+        const exact = [], starts = [], wordStarts = [], contains = [];
         for (const e of searchIndex) {
-            if (e.full.startsWith(nq)) starts.push(e.s);
+            if (e.full === nq) exact.push(e.s);
+            else if (e.full.startsWith(nq)) starts.push(e.s);
             else if (e.words.some(w => w.startsWith(nq))) wordStarts.push(e.s);
             else if (e.full.includes(nq)) contains.push(e.s);
         }
-        return starts.concat(wordStarts, contains);
+        return exact.concat(starts, wordStarts, contains);
     }
 
     function openList() {
@@ -1472,6 +1446,14 @@ body {
             } else if (open && matches.length >= 1) {
                 e.preventDefault();
                 choose(matches[0]);
+            } else if (!open) {
+                // List closed (e.g. after "Whole island"): Enter on a station's
+                // exact name selects it again, which zooms the map back in
+                const found = findMatches(input.value);
+                if (found.length && norm(found[0].name) === norm(input.value)) {
+                    e.preventDefault();
+                    choose(found[0]);
+                }
             }
         } else if (e.key === 'Escape') {
             if (open) {
@@ -1493,11 +1475,37 @@ body {
         if (li) choose(byId.get(li.dataset.id));
     });
     input.addEventListener('blur', () => setTimeout(closeList, 120));
+
+    // Clicking or tabbing into the box shows the selected station again, with
+    // similar names (Bedok -> Bedok North, Bedok Reservoir, Sungei Bedok...),
+    // so it can be picked again to zoom back in
+    function reopenList() {
+        if (!input.value.trim() || !listbox.hidden) return;
+        matches = findMatches(input.value);
+        if (!matches.length) return;
+        const selIdx = selectedId ? matches.findIndex(s => s.id === selectedId) : -1;
+        activeIndex = selIdx;
+        renderOptions();
+        openList();
+        listbox.scrollTop = 0;
+    }
+    let selectOnMouseUp = false;
     input.addEventListener('focus', () => {
         if (input.value && selectedId && input.value === byId.get(selectedId).name) {
+            // Whole name selected, so typing replaces it
             input.select();
+            selectOnMouseUp = true;
+        }
+        reopenList();
+    });
+    // A mouse click would otherwise undo the select() above on mouseup
+    input.addEventListener('mouseup', e => {
+        if (selectOnMouseUp) {
+            e.preventDefault();
+            selectOnMouseUp = false;
         }
     });
+    input.addEventListener('click', reopenList);
     clearBtn.addEventListener('click', () => {
         input.value = '';
         updateFromInput();
@@ -1530,6 +1538,8 @@ body {
     // -------------------------------------------------------------
     // INITIAL RENDER AND RESIZE
     // -------------------------------------------------------------
+    document.getElementById('swarm-median').textContent =
+        `The typical (median) station has ${fmtPct(median)}.`;
     renderMap();
     renderSwarm();
     renderCallout();
