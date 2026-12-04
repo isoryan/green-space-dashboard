@@ -14,15 +14,28 @@ HOW TO REFRESH THE DATA
      - URA Master Plan 2025 Planning Area Boundary (No Sea)
        https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view
        -> data/raw/URA Master Plan 2025 Planning Area Boundary (No Sea).geojson
+     - URA Master Plan 2025 Land Use Layer (2025 Amendment)
+       https://data.gov.sg/datasets/d_7a03324bed531cdff76a16239b0e84e1/view
+       -> data/raw/URA Land Use Layer (2025 Amendment).geojson
+       This file is about 190 MB, too big for GitHub (100 MB limit), so it is
+       listed in .gitignore. When it is present, this script extracts its
+       "PARK" zones into the small committed file
+       data/raw/URA Land Use Layer (2025 Amendment) - PARK only.geojson
+       and builds from that extract. Without the full file, the script uses
+       the existing extract. So after re-downloading the full file, just run
+       the script (step 4) and commit the regenerated extract.
 2. Update ACCESSED_DATE below, and review EXCLUDED_STATIONS (remove stations
-   that have since opened) and the name tables.
+   that have since opened) and the name tables. Check the URA Park patches
+   listed in _working/ura_park_check.txt and add any that aren't real parks
+   yet (e.g. still under development) to EXCLUDED_URA_PARKS.
 3. From the repo folder, set up the environment once:
      python -m venv .venv
      .venv\\Scripts\\python -m pip install -r requirements.txt
 4. Run:
      .venv\\Scripts\\python scripts\\build_data.py
    The script rewrites the .js files in data/processed/ and prints the
-   station lists, merges, centre-shift flags and file sizes to check.
+   station lists, merges, centre-shift flags and file sizes to check, and
+   writes _working/ura_park_check.txt.
 5. Update the "accessed on" date in index.html's footer to match.
 
 All area and distance calculations use SVY21 (EPSG:3414), in metres.
@@ -46,6 +59,9 @@ OUT = ROOT / "data" / "processed"
 GREEN_FILE = RAW / "NParks Parks and Nature Reserves.geojson"
 STATION_FILE = RAW / "URA Amendment to Master Plan 2025 Rail Station Layer.geojson"
 AREA_FILE = RAW / "URA Master Plan 2025 Planning Area Boundary (No Sea).geojson"
+LANDUSE_FULL = RAW / "URA Land Use Layer (2025 Amendment).geojson"   # not committed
+LANDUSE_PARKS = RAW / "URA Land Use Layer (2025 Amendment) - PARK only.geojson"
+PATCH_REPORT = ROOT / "_working" / "ura_park_check.txt"
 
 ACCESSED_DATE = "2 December 2026"
 
@@ -61,6 +77,23 @@ TOL_GREEN = 1.0           # all green space and the per-station clipped shapes
 TOL_BASEMAP = 8.0         # planning-area boundaries
 RING_TOL = 0.5            # 800 m ring outline
 COORD_DECIMALS = 5        # about 1.1 m
+
+# ---------------------------------------------------------------------------
+# URA Master Plan "PARK" zones: the second green-space source
+# ---------------------------------------------------------------------------
+# Zoning includes some parks that are planned but not built yet. List their
+# OBJECTIDs here (see _working/ura_park_check.txt) to leave them out.
+EXCLUDED_URA_PARKS = []
+
+# Gardens by the Bay isn't NParks land. Its URA Park polygons are found by
+# point-in-polygon and named in the callout. (lon, lat)
+GARDENS_BY_THE_BAY_POINTS = {
+    "Bay South": (103.8636, 1.2816),
+    "Bay East": (103.8716, 1.2882),
+}
+GARDENS_BY_THE_BAY = "Gardens by the Bay"
+OTHER_PARK_MIN_HA = 0.1   # smaller unnamed URA park area isn't mentioned
+PATCH_CHECK_HA = 1.0      # URA-only patches this big inside a circle are listed
 
 # ---------------------------------------------------------------------------
 # Stations not yet open (exact full names, after trimming). 44 in total.
@@ -285,8 +318,103 @@ def build_stations():
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+def extract_ura_parks():
+    """Copy the PARK zones from the full land use file into the small extract,
+    keeping every attribute. Skipped if the full file isn't present."""
+    if not LANDUSE_FULL.exists():
+        print(f"Full land use file not found; using the existing extract {LANDUSE_PARKS.name}")
+        return
+    parks = gpd.read_file(LANDUSE_FULL, where="LU_DESC = 'PARK'")
+    parks.to_file(LANDUSE_PARKS, driver="GeoJSON")
+    print(f"Extracted {len(parks)} PARK features from {LANDUSE_FULL.name} "
+          f"-> {LANDUSE_PARKS.name} ({LANDUSE_PARKS.stat().st_size / 1024:.0f} KB)")
+
+
+def load_ura_parks():
+    ura = gpd.read_file(LANDUSE_PARKS).to_crs(SVY21)
+    assert (ura["LU_DESC"] == "PARK").all(), "extract should hold PARK zones only"
+    missing = sorted(set(EXCLUDED_URA_PARKS) - set(ura["OBJECTID"]))
+    assert not missing, f"EXCLUDED_URA_PARKS not found in the extract: {missing}"
+    ura = ura[~ura["OBJECTID"].isin(EXCLUDED_URA_PARKS)].copy()
+    ura["geometry"] = ura.geometry.make_valid().map(polygonal)
+    return ura
+
+
+def gardens_by_the_bay(ura):
+    pts = gpd.GeoSeries([shapely.Point(xy) for xy in GARDENS_BY_THE_BAY_POINTS.values()],
+                        crs=WGS84).to_crs(SVY21)
+    ids = []
+    for label, pt in zip(GARDENS_BY_THE_BAY_POINTS, pts):
+        hits = ura[ura.contains(pt)]
+        assert len(hits), f"no URA Park polygon at Gardens by the Bay {label}"
+        ids += list(hits["OBJECTID"])
+    return ids, unary_union(list(ura[ura["OBJECTID"].isin(ids)].geometry))
+
+
+def write_patch_check(ura, nparks_union, stations_geo, gbtb_ids):
+    """List URA Park patches not covered by NParks that put >= PATCH_CHECK_HA
+    inside at least one station's circle."""
+    tree = shapely.STRtree([c for _, c in stations_geo])
+    rows = []
+    for _, r in ura.iterrows():
+        cand = tree.query(r.geometry)
+        if not len(cand):
+            continue
+        uncovered = r.geometry.difference(nparks_union)
+        if uncovered.is_empty:
+            continue
+        hits = []
+        for i in cand:
+            name, circle = stations_geo[i]
+            ha = uncovered.intersection(circle).area / 10_000
+            if ha >= 0.05:
+                hits.append((ha, name, circle))
+        if not hits or max(h[0] for h in hits) < PATCH_CHECK_HA:
+            continue
+        hits.sort(reverse=True)
+        part = polygonal(uncovered.intersection(unary_union([h[2] for h in hits])))
+        c = part.centroid if part.contains(part.centroid) else part.representative_point()
+        c_ll = to_wgs84(c)
+        rows.append({
+            "id": int(r["OBJECTID"]),
+            "max_ha": hits[0][0],
+            "patch_ha": uncovered.area / 10_000,
+            "zone_ha": r.geometry.area / 10_000,
+            "stations": [(n, ha) for ha, n, _ in hits],
+            "lat": c_ll.y, "lon": c_ll.x,
+            "gbtb": int(r["OBJECTID"]) in gbtb_ids,
+        })
+    rows.sort(key=lambda x: -x["max_ha"])
+    lines = [
+        "URA Master Plan 2025 'PARK' zones not covered by NParks land, with at least",
+        f"{PATCH_CHECK_HA:g} ha inside one or more stations' 800 m circles. Check each one; add the",
+        "OBJECTID of any that isn't a real, open park yet to EXCLUDED_URA_PARKS in",
+        "scripts/build_data.py, then rerun the build.",
+        "",
+        "ha in circle = the part of the zone outside NParks land that lies inside that",
+        "station's circle. Centre = centre of that part (for zones in several circles,",
+        "of the part inside any of them).",
+        f"Currently excluded: {EXCLUDED_URA_PARKS or 'none'}",
+        f"{len(rows)} patches.",
+        "",
+    ]
+    for k, x in enumerate(rows, 1):
+        tag = "  [Gardens by the Bay]" if x["gbtb"] else ""
+        lines.append(f"{k}. OBJECTID {x['id']}{tag}")
+        lines.append("   Stations (ha in circle): " +
+                     "; ".join(f"{n} {ha:.1f} ha" for n, ha in x["stations"]))
+        lines.append(f"   Zone {x['zone_ha']:.1f} ha in total, of which {x['patch_ha']:.1f} ha is outside NParks land")
+        lines.append(f"   Centre: {x['lat']:.5f}, {x['lon']:.5f}")
+        lines.append(f"   https://www.google.com/maps/search/?api=1&query={x['lat']:.5f},{x['lon']:.5f}")
+        lines.append("")
+    PATCH_REPORT.parent.mkdir(exist_ok=True)
+    PATCH_REPORT.write_text("\n".join(lines), encoding="utf-8")
+    return rows
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    extract_ura_parks()
 
     stations, excluded, merges, shifts = build_stations()
     names = [s["name"] for s in stations]
@@ -297,13 +425,21 @@ def main():
     green["geometry"] = green.geometry.make_valid()
     green["park"] = green["NAME"].map(tidy_park_name)
     park_map = sorted({(" ".join(n.split()), p) for n, p in zip(green["NAME"], green["park"])})
-    green_union = unary_union(list(green.geometry))
+    nparks_union = unary_union(list(green.geometry))
+
+    # URA Park zones; scored green space is the union of both sources
+    ura = load_ura_parks()
+    ura_union = unary_union(list(ura.geometry))
+    gbtb_ids, gbtb_geom = gardens_by_the_bay(ura)
+    gbtb_only = gbtb_geom.difference(nparks_union)          # not already NParks
+    ura_only = ura_union.difference(nparks_union)
+    green_union = unary_union([nparks_union, ura_union])
     parks_by_name = green.dissolve(by="park")["geometry"]
     park_index = shapely.STRtree(list(parks_by_name.values))
     park_names = list(parks_by_name.index)
 
     circle_ha = None
-    records, clipped_out, rings_out = [], {}, {}
+    records, clipped_out, rings_out, stations_geo, nparks_pct = [], {}, {}, [], {}
     for s in stations:
         circle = s["centre"].buffer(WALK_RADIUS_M, quad_segs=QUAD_SEGS)
         circle_ha = circle.area / 10_000
@@ -315,7 +451,15 @@ def main():
             ha = parks_by_name.iloc[i].intersection(circle).area / 10_000
             if ha >= MIN_PARK_HA:
                 touched.append((ha, park_names[i]))
+        gbtb_ha = gbtb_only.intersection(circle).area / 10_000
+        if gbtb_ha >= MIN_PARK_HA:
+            touched.append((gbtb_ha, GARDENS_BY_THE_BAY))
         touched.sort(reverse=True)
+        # Unnamed URA park land: URA-only area minus the named Gardens by the Bay
+        other_ha = ura_only.intersection(circle).area / 10_000 - gbtb_ha
+        other_ha = other_ha if other_ha >= OTHER_PARK_MIN_HA else 0
+        stations_geo.append((s["name"], circle))
+        nparks_pct[s["name"]] = 100 * nparks_union.intersection(circle).area / circle.area
 
         sid = slug(s["name"])
         centre_ll = to_wgs84(s["centre"])
@@ -334,6 +478,7 @@ def main():
             "ha": round(green_ha, 2),
             "pct": round(100 * green_ha / circle_ha, 2),
             "parks": [{"name": n, "ha": round(ha, 2)} for ha, n in touched],
+            "otherHa": round(other_ha, 1),
         })
 
     # Percentile: share of the other stations with a strictly lower %
@@ -343,6 +488,8 @@ def main():
         r["below"] = lower
         r["pctile"] = int(100 * lower / (n - 1))   # floored, never overstated
     records.sort(key=lambda r: r["name"])
+
+    patches = write_patch_check(ura, nparks_union, stations_geo, gbtb_ids)
 
     # All green space, simplified once for the map
     green_all = to_wgs84(green_union.simplify(TOL_GREEN, preserve_topology=True))
@@ -390,6 +537,23 @@ def main():
     print("\nPARK NAME MAPPING (source -> display):")
     for raw_name, tidy in park_map:
         print(f"  {raw_name} -> {tidy}")
+    by_name = {r["name"]: r for r in records}
+    pcts = sorted(r["pct"] for r in records)
+    med = (pcts[(n - 1) // 2] + pcts[n // 2]) / 2
+    old = sorted(nparks_pct.values())
+    old_med = (old[(n - 1) // 2] + old[n // 2]) / 2
+    print("\nURA PARK ZONES:")
+    print(f"  {len(ura)} PARK features used ({len(EXCLUDED_URA_PARKS)} excluded), "
+          f"{ura_union.area / 1e4:,.0f} ha; {ura_only.area / 1e4:,.0f} ha not already NParks land")
+    print(f"  Gardens by the Bay polygons: OBJECTID {gbtb_ids}")
+    print(f"  Patch check: {len(patches)} patches >= {PATCH_CHECK_HA:g} ha -> {PATCH_REPORT.relative_to(ROOT)}")
+    print("\nSANITY CHECK (NParks only -> NParks + URA Park; your rough figure):")
+    print(f"  median            {old_med:5.1f}% -> {med:5.1f}%   (about 4.8%)")
+    print(f"  stations at 0%    {sum(v == 0 for v in old):5d}  -> {sum(v == 0 for v in pcts):5d}    (about 7)")
+    print(f"  stations under 2% {sum(v < 2 for v in old):5d}  -> {sum(v < 2 for v in pcts):5d}    (about 30)")
+    for name, rough in [("Gardens by the Bay", 29), ("Bayfront", 22), ("Marina Bay", 7), ("Hume", 61)]:
+        print(f"  {name:<17} {nparks_pct[name]:5.1f}% -> {by_name[name]['pct']:5.1f}%   (about {rough}%)")
+    print("  Stations at 0%: " + ", ".join(r["name"] for r in records if r["pct"] == 0))
     print("\nFILE SIZES:")
     for f in files:
         print(f"  {f.relative_to(ROOT)}  {f.stat().st_size / 1024:7.1f} KB")

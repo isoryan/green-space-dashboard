@@ -12,3 +12,6 @@ desktop.ini
 # Environment files
 .env
 *.env
+
+# Full URA land use file (190 MB, over GitHub's 100 MB limit); the build commits a PARK-only extract
+data/raw/URA Land Use Layer (2025 Amendment).geojson

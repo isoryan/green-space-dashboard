@@ -6,7 +6,7 @@
 <!-- The page styles both themes itself, so browsers must not auto-darken it -->
 <meta name="color-scheme" content="dark light">
 <title>How much green space is within a 10-minute walk of your MRT station?</title>
-<meta name="description" content="Pick any MRT station in Singapore and see the NParks parks and nature areas within an 800 m walk, and how it compares with every other station.">
+<meta name="description" content="Pick any MRT station in Singapore and see the parks and nature areas within an 800 m walk, and how it compares with every other station.">
 <script>
 // Dark is the default for every viewer. Apply a saved choice before first paint.
 (function () {
@@ -81,7 +81,7 @@
     --land: #E6E9E2;
     --land-edge: #9BA59A;
     --area-edge: #CBD1C7;
-    --green-soft: #A6D0B1;     /* other NParks green space */
+    --green-soft: #A6D0B1;     /* other green space */
     --green-strong: #1F7A3E;   /* green inside the selected circle: 4.4:1 on land */
     --ring: #1B201C;
     --station: #5B635C;        /* 5.1:1 on land */
@@ -135,7 +135,7 @@
     --land: #2A302C;
     --land-edge: #5E6961;
     --area-edge: #3B433E;
-    --green-soft: #3D6448;     /* other NParks green space */
+    --green-soft: #3D6448;     /* other green space */
     --green-strong: #6FD08C;   /* green inside the selected circle: 7.1:1 on land */
     --ring: #F4F7F2;
     --station: #A3ACA5;        /* 5.8:1 on land */
@@ -832,7 +832,7 @@ body {
     <div class="main-row">
         <section class="map-wrap" aria-label="Map">
             <div class="map-frame" id="map-frame">
-                <svg class="map-svg" id="map" role="img" aria-label="Map of Singapore showing NParks parks and nature areas in green and MRT stations as dots."></svg>
+                <svg class="map-svg" id="map" role="img" aria-label="Map of Singapore showing parks and nature areas in green and MRT stations as dots."></svg>
                 <div class="map-buttons">
                     <button type="button" class="map-btn icon" id="zoom-in" aria-label="Zoom in">+</button>
                     <button type="button" class="map-btn icon" id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -846,7 +846,7 @@ body {
                 </span>
                 <span class="legend-item">
                     <svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-soft)"/></svg>
-                    Other NParks green space
+                    Other green space
                 </span>
                 <span class="legend-item">
                     <svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" style="fill: none; stroke: var(--ring); stroke-width: 2"/></svg>
@@ -875,12 +875,12 @@ body {
         <p class="footer-heading">Notes:</p>
         <ul>
             <li>A "10-minute walk" is an 800 m straight-line distance from the station, not an actual walking route.</li>
-            <li>Green space means parks and nature areas managed by NParks only. Other greenery, such as streetside trees and estate gardens, isn't counted.</li>
+            <li>Green space means parks and nature areas managed by NParks, plus land that URA's Master Plan zones as Park (which adds places such as Gardens by the Bay). Other greenery, such as streetside trees and estate gardens, isn't counted. Some land zoned as Park may still be under development.</li>
             <li>Circles around coastal stations include sea, so those stations may score lower.</li>
             <li>Stations that haven't opened yet are left out. Bedok South, Sungei Bedok and Xilin are included (opening 26 Dec 2026).</li>
             <li>Station locations are indicative, from URA's Master Plan. Each station's point is the centre of its outline in URA's data.</li>
         </ul>
-        <p>Contains information from <a href="https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view" target="_blank" rel="noopener noreferrer">Parks and Nature Reserves</a> (NParks), <a href="https://data.gov.sg/datasets/d_6f5107a8cf6c9a32439cffbfa9013423/view" target="_blank" rel="noopener noreferrer">Amendment to Master Plan 2025 Rail Station Layer</a> (URA) and <a href="https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view" target="_blank" rel="noopener noreferrer">Master Plan 2025 Planning Area Boundary (No Sea)</a> (URA), accessed on 2 December 2026 via data.gov.sg, which is made available under the terms of the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Singapore Open Data Licence version 1.0</a>.</p>
+        <p>Contains information from <a href="https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view" target="_blank" rel="noopener noreferrer">Parks and Nature Reserves</a> (NParks), <a href="https://data.gov.sg/datasets/d_6f5107a8cf6c9a32439cffbfa9013423/view" target="_blank" rel="noopener noreferrer">Amendment to Master Plan 2025 Rail Station Layer</a> (URA), <a href="https://data.gov.sg/datasets/d_7a03324bed531cdff76a16239b0e84e1/view" target="_blank" rel="noopener noreferrer">Master Plan 2025 Land Use Layer (2025 Amendment)</a> (URA) and <a href="https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view" target="_blank" rel="noopener noreferrer">Master Plan 2025 Planning Area Boundary (No Sea)</a> (URA), all accessed on 2 December 2026 via data.gov.sg, which is made available under the terms of the <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener noreferrer">Singapore Open Data Licence version 1.0</a>.</p>
         <p>Built by Ryan Tan with AI assistance (Claude Code). Code on <a href="https://github.com/isoryan" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
     </footer>
 </main>
@@ -1175,16 +1175,20 @@ body {
         return `That's <strong>more than ${s.pctile}% of stations</strong>.`;
     }
     function parksSentence(s) {
+        // URA zones have no names: their area (other than Gardens by the Bay,
+        // which is named) is reported as one figure
+        const other = s.otherHa > 0 ? `${fmtHa(s.otherHa)} of other land zoned as park` : '';
         if (!s.parks.length) {
-            return 'There are no NParks parks or nature areas within 800 m.';
+            return other ? `Includes ${other}.` : 'There are no parks or nature areas within 800 m.';
         }
+        const plus = other ? `, plus ${other}` : '';
         const names = s.parks.map(p => esc(p.name));
         if (names.length <= PARKS_SHOWN + 1 || showAllParks) {
-            return `Includes parts of ${joinList(names)}.`;
+            return `Includes parts of ${joinList(names)}${plus}.`;
         }
         const rest = names.length - PARKS_SHOWN;
         return `Includes parts of ${names.slice(0, PARKS_SHOWN).join(', ')} and ` +
-            `<button type="button" class="callout-more" id="more-parks" aria-expanded="false">${rest} more</button>.`;
+            `<button type="button" class="callout-more" id="more-parks" aria-expanded="false">${rest} more</button>${plus}.`;
     }
 
     function renderCallout() {
@@ -1229,7 +1233,10 @@ body {
         const small = width < 560;
         const r = small ? 3.6 : 4.6;
         const margin = { top: 34, right: small ? 12 : 20, bottom: 46, left: small ? 12 : 20 };
-        const xMax = Math.ceil(maxPct / 10) * 10;
+        // Regular tick step; the axis ends at the first tick at or above the
+        // highest station plus a small margin
+        const tickStep = d3.tickStep(0, maxPct, 12);
+        const xMax = Math.ceil((maxPct + 1) / tickStep) * tickStep;
         swarmX = d3.scaleLinear([0, xMax], [margin.left + r * 3, width - margin.right]);
 
         swarmNodes = STATIONS.map(s => ({ s, x: swarmX(s.pct), y: 0 }));
@@ -1249,7 +1256,9 @@ body {
         swarmSvg.attr('viewBox', `0 0 ${width} ${height}`).attr('height', height);
         swarmSvg.selectAll('*').remove();
 
-        const ticks = swarmX.ticks(small ? 4 : 6);
+        const ticks = d3.range(0, xMax + tickStep / 2, tickStep);
+        // Label every tick if there's room, otherwise every other one
+        const labelEvery = (swarmX(tickStep) - swarmX(0)) < 44 ? 2 : 1;
         swarmSvg.append('g').attr('class', 'swarm-grid')
             .selectAll('line').data(ticks).join('line')
             .attr('x1', d => swarmX(d)).attr('x2', d => swarmX(d))
@@ -1257,7 +1266,7 @@ body {
 
         const axis = swarmSvg.append('g').attr('class', 'swarm-axis')
             .attr('transform', `translate(0,${margin.top + plotH})`)
-            .call(d3.axisBottom(swarmX).tickValues(ticks).tickFormat(d => d + '%').tickSizeOuter(0));
+            .call(d3.axisBottom(swarmX).tickValues(ticks).tickFormat((d, i) => (i % labelEvery === 0 ? d + '%' : '')).tickSizeOuter(0));
         axis.select('.domain').remove();
         swarmSvg.append('text').attr('class', 'swarm-axis-title')
             .attr('x', swarmX(0)).attr('y', height - 6)
