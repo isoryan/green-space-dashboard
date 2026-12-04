@@ -85,13 +85,17 @@ COORD_DECIMALS = 5        # about 1.1 m
 # OBJECTIDs here (see _working/ura_park_check.txt) to leave them out.
 EXCLUDED_URA_PARKS = []
 
-# Gardens by the Bay isn't NParks land. Its URA Park polygons are found by
-# point-in-polygon and named in the callout. (lon, lat)
-GARDENS_BY_THE_BAY_POINTS = {
-    "Bay South": (103.8636, 1.2816),
-    "Bay East": (103.8716, 1.2882),
+# URA zones have no names. Name a zone here ({OBJECTID: display name}) and it
+# is listed in the callout like an NParks park; if the name matches an NParks
+# park name exactly (e.g. "Bukit Batok Town Park"), the two are merged into
+# one entry. Unnamed URA park land is reported as one figure ("plus X ha of
+# other land zoned as park").
+URA_PARK_NAMES = {
+    # Gardens by the Bay: the zones containing Bay South (1.2816, 103.8636)
+    # and Bay East (1.2882, 103.8716)
+    631419: "Gardens by the Bay",
+    675682: "Gardens by the Bay",
 }
-GARDENS_BY_THE_BAY = "Gardens by the Bay"
 OTHER_PARK_MIN_HA = 0.1   # smaller unnamed URA park area isn't mentioned
 PATCH_CHECK_HA = 1.0      # URA-only patches this big inside a circle are listed
 
@@ -340,18 +344,20 @@ def load_ura_parks():
     return ura
 
 
-def gardens_by_the_bay(ura):
-    pts = gpd.GeoSeries([shapely.Point(xy) for xy in GARDENS_BY_THE_BAY_POINTS.values()],
-                        crs=WGS84).to_crs(SVY21)
-    ids = []
-    for label, pt in zip(GARDENS_BY_THE_BAY_POINTS, pts):
-        hits = ura[ura.contains(pt)]
-        assert len(hits), f"no URA Park polygon at Gardens by the Bay {label}"
-        ids += list(hits["OBJECTID"])
-    return ids, unary_union(list(ura[ura["OBJECTID"].isin(ids)].geometry))
+def named_ura_parks(ura, nparks_union):
+    """{display name: the named URA zones' land that isn't already NParks land}"""
+    clash = sorted(set(URA_PARK_NAMES) & set(EXCLUDED_URA_PARKS))
+    assert not clash, f"OBJECTIDs both named and excluded: {clash}"
+    missing = sorted(set(URA_PARK_NAMES) - set(ura["OBJECTID"]))
+    assert not missing, f"URA_PARK_NAMES OBJECTIDs not found in the extract: {missing}"
+    named = {}
+    for oid, name in URA_PARK_NAMES.items():
+        named.setdefault(name, []).append(ura.loc[ura["OBJECTID"] == oid, "geometry"].iloc[0])
+    return {name: polygonal(unary_union(geoms).difference(nparks_union))
+            for name, geoms in named.items()}
 
 
-def write_patch_check(ura, nparks_union, stations_geo, gbtb_ids):
+def write_patch_check(ura, nparks_union, stations_geo):
     """List URA Park patches not covered by NParks that put >= PATCH_CHECK_HA
     inside at least one station's circle."""
     tree = shapely.STRtree([c for _, c in stations_geo])
@@ -382,7 +388,7 @@ def write_patch_check(ura, nparks_union, stations_geo, gbtb_ids):
             "zone_ha": r.geometry.area / 10_000,
             "stations": [(n, ha) for ha, n, _ in hits],
             "lat": c_ll.y, "lon": c_ll.x,
-            "gbtb": int(r["OBJECTID"]) in gbtb_ids,
+            "name": URA_PARK_NAMES.get(int(r["OBJECTID"])),
         })
     rows.sort(key=lambda x: -x["max_ha"])
     lines = [
@@ -399,7 +405,7 @@ def write_patch_check(ura, nparks_union, stations_geo, gbtb_ids):
         "",
     ]
     for k, x in enumerate(rows, 1):
-        tag = "  [Gardens by the Bay]" if x["gbtb"] else ""
+        tag = f"  [named: {x['name']}]" if x["name"] else ""
         lines.append(f"{k}. OBJECTID {x['id']}{tag}")
         lines.append("   Stations (ha in circle): " +
                      "; ".join(f"{n} {ha:.1f} ha" for n, ha in x["stations"]))
@@ -430,13 +436,20 @@ def main():
     # URA Park zones; scored green space is the union of both sources
     ura = load_ura_parks()
     ura_union = unary_union(list(ura.geometry))
-    gbtb_ids, gbtb_geom = gardens_by_the_bay(ura)
-    gbtb_only = gbtb_geom.difference(nparks_union)          # not already NParks
     ura_only = ura_union.difference(nparks_union)
     green_union = unary_union([nparks_union, ura_union])
-    parks_by_name = green.dissolve(by="park")["geometry"]
-    park_index = shapely.STRtree(list(parks_by_name.values))
-    park_names = list(parks_by_name.index)
+
+    # Named parks for the callout: NParks parks, plus named URA land (merged
+    # into the NParks park of the same name, if there is one)
+    parks_geom = dict(green.dissolve(by="park")["geometry"])
+    ura_named = named_ura_parks(ura, nparks_union)
+    ura_merged = sorted(n for n in ura_named if n in parks_geom)
+    for name, geom in ura_named.items():
+        parks_geom[name] = unary_union([parks_geom[name], geom]) if name in parks_geom else geom
+    park_names = list(parks_geom)
+    park_geoms = [parks_geom[n] for n in park_names]
+    park_index = shapely.STRtree(park_geoms)
+    ura_named_all = unary_union(list(ura_named.values())) if ura_named else Polygon()
 
     circle_ha = None
     records, clipped_out, rings_out, stations_geo, nparks_pct = [], {}, {}, [], {}
@@ -448,15 +461,13 @@ def main():
 
         touched = []
         for i in park_index.query(circle):
-            ha = parks_by_name.iloc[i].intersection(circle).area / 10_000
+            ha = park_geoms[i].intersection(circle).area / 10_000
             if ha >= MIN_PARK_HA:
                 touched.append((ha, park_names[i]))
-        gbtb_ha = gbtb_only.intersection(circle).area / 10_000
-        if gbtb_ha >= MIN_PARK_HA:
-            touched.append((gbtb_ha, GARDENS_BY_THE_BAY))
         touched.sort(reverse=True)
-        # Unnamed URA park land: URA-only area minus the named Gardens by the Bay
-        other_ha = ura_only.intersection(circle).area / 10_000 - gbtb_ha
+        # Unnamed URA park land: URA-only land minus the named URA land
+        other_ha = (ura_only.intersection(circle).area -
+                    ura_named_all.intersection(circle).area) / 10_000
         other_ha = other_ha if other_ha >= OTHER_PARK_MIN_HA else 0
         stations_geo.append((s["name"], circle))
         nparks_pct[s["name"]] = 100 * nparks_union.intersection(circle).area / circle.area
@@ -489,7 +500,7 @@ def main():
         r["pctile"] = int(100 * lower / (n - 1))   # floored, never overstated
     records.sort(key=lambda r: r["name"])
 
-    patches = write_patch_check(ura, nparks_union, stations_geo, gbtb_ids)
+    patches = write_patch_check(ura, nparks_union, stations_geo)
 
     # All green space, simplified once for the map
     green_all = to_wgs84(green_union.simplify(TOL_GREEN, preserve_topology=True))
@@ -545,7 +556,8 @@ def main():
     print("\nURA PARK ZONES:")
     print(f"  {len(ura)} PARK features used ({len(EXCLUDED_URA_PARKS)} excluded), "
           f"{ura_union.area / 1e4:,.0f} ha; {ura_only.area / 1e4:,.0f} ha not already NParks land")
-    print(f"  Gardens by the Bay polygons: OBJECTID {gbtb_ids}")
+    print(f"  Named URA zones: {URA_PARK_NAMES}")
+    print(f"  Named URA land merged with an NParks park of the same name: {ura_merged or 'none'}")
     print(f"  Patch check: {len(patches)} patches >= {PATCH_CHECK_HA:g} ha -> {PATCH_REPORT.relative_to(ROOT)}")
     print("\nSANITY CHECK (NParks only -> NParks + URA Park; your rough figure):")
     print(f"  median            {old_med:5.1f}% -> {med:5.1f}%   (about 4.8%)")

@@ -274,7 +274,7 @@ body {
     font-size: 16px;
     color: var(--text-body);
     line-height: 1.45;
-    max-width: 860px;
+    max-width: 940px;
 }
 
 /* Controls */
@@ -513,11 +513,6 @@ body {
 }
 .legend-item svg {
     flex: none;
-}
-.map-hint {
-    margin-top: 6px;
-    font-size: 13px;
-    color: var(--text-muted);
 }
 
 /* Callout */
@@ -807,7 +802,7 @@ body {
 
     <header class="dashboard-header">
         <h1 class="main-title">How much green space is within a 10-minute walk of your MRT station?</h1>
-        <p class="subtitle">Pick any station, whether near home, near work, or somewhere you've never been, and see the parks and nature areas within walking distance, and how it compares with every other station.</p>
+        <p class="subtitle">Pick any station and see the parks and nature areas within walking distance, and how it compares with every other station.</p>
     </header>
 
     <section class="controls-section" aria-label="Station search">
@@ -842,7 +837,7 @@ body {
             <div class="map-legend" aria-label="Map legend">
                 <span class="legend-item">
                     <svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-strong)"/></svg>
-                    Green space counted for the selected station
+                    Green space in the circle
                 </span>
                 <span class="legend-item">
                     <svg width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-soft)"/></svg>
@@ -850,14 +845,13 @@ body {
                 </span>
                 <span class="legend-item">
                     <svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" style="fill: none; stroke: var(--ring); stroke-width: 2"/></svg>
-                    800 m circle (10-minute walk)
+                    10-minute walk (800 m)
                 </span>
                 <span class="legend-item">
                     <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="3.5" style="fill: var(--station); stroke: var(--station-ring)"/></svg>
                     MRT station
                 </span>
             </div>
-            <p class="map-hint" id="map-hint">Hover over a dot to see the station, and click it to select. Drag to move the map; use + and &minus; or Ctrl + scroll to zoom.</p>
         </section>
 
         <aside class="callout" id="callout" aria-live="polite" aria-label="Selected station"></aside>
@@ -865,7 +859,7 @@ body {
 
     <section class="swarm-section" aria-labelledby="swarm-title">
         <h2 class="section-title" id="swarm-title">How every station compares</h2>
-        <p class="section-sub" id="swarm-sub">Each dot is one station. Further right means more green space within an 800 m circle. Up and down only keeps dots from overlapping. <span id="swarm-median"></span></p>
+        <p class="section-sub" id="swarm-sub">Each dot is one station. <span id="swarm-median"></span></p>
         <div id="swarm-wrap">
             <svg class="swarm-svg" id="swarm" role="img" aria-label="Dot chart of green space for every MRT station."></svg>
         </div>
@@ -876,7 +870,6 @@ body {
         <ul>
             <li>A "10-minute walk" is an 800 m straight-line distance from the station, not an actual walking route.</li>
             <li>Green space means parks and nature areas managed by NParks, plus land that URA's Master Plan zones as Park (which adds places such as Gardens by the Bay). Other greenery, such as streetside trees and estate gardens, isn't counted. Some land zoned as Park may still be under development.</li>
-            <li>Circles around coastal stations include sea, so those stations may score lower.</li>
             <li>Stations that haven't opened yet are left out. Bedok South, Sungei Bedok and Xilin are included (opening 26 Dec 2026).</li>
             <li>Station locations are indicative, from URA's Master Plan. Each station's point is the centre of its outline in URA's data.</li>
         </ul>
@@ -957,7 +950,6 @@ body {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
 
     // -------------------------------------------------------------
     // THEME TOGGLE (dark by default; the viewer's choice is remembered)
@@ -1051,11 +1043,6 @@ body {
     mapSvg.call(zoom);
     // Let the browser scroll the page with one finger; pinch comes to the map
     mapSvg.style('touch-action', 'pan-x pan-y');
-
-    if (coarsePointer) {
-        document.getElementById('map-hint').innerHTML =
-            'Tap a dot to select a station. Use two fingers to move the map, or the + and &minus; buttons to zoom.';
-    }
 
     function renderMap() {
         mapW = Math.round(mapFrame.clientWidth);
@@ -1539,21 +1526,16 @@ body {
         renderCallout();
         updateMapSelection(!!opts.animate);
         updateSwarmSelection();
-        try {
-            history.replaceState(null, '', '#' + id);
-        } catch (e) { /* file:// in some browsers: ignore */ }
     }
 
     // -------------------------------------------------------------
     // INITIAL RENDER AND RESIZE
     // -------------------------------------------------------------
     document.getElementById('swarm-median').textContent =
-        `The typical (median) station has ${fmtPct(median)}.`;
+        `The typical (median) station has ${fmtPct(median)} green space.`;
     renderMap();
     renderSwarm();
-    renderCallout();
-    const fromHash = decodeURIComponent(location.hash.replace(/^#/, ''));
-    if (byId.has(fromHash)) select(fromHash, { animate: false });
+    renderCallout();   // always opens with no station selected
 
     let lastMapW = mapFrame.clientWidth, lastSwarmW = swarmWrap.clientWidth, resizeTimer = null;
     new ResizeObserver(() => {
