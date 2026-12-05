@@ -523,14 +523,6 @@ body {
     padding: 22px 24px;
     align-self: start;
 }
-.callout-kicker {
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent-text);
-    margin-bottom: 6px;
-}
 .callout-name {
     font-family: 'GelasioCustom', Georgia, serif;
     font-size: 26px;
@@ -869,7 +861,7 @@ body {
         <p class="footer-heading">Notes:</p>
         <ul>
             <li>A "10-minute walk" is an 800 m straight-line distance from the station, not an actual walking route.</li>
-            <li>Green space means parks and nature areas managed by NParks, plus land that URA's Master Plan zones as Park (which adds places such as Gardens by the Bay). Other greenery, such as streetside trees and estate gardens, isn't counted. Larger areas zoned as Park were checked against satellite imagery, and land that isn't open to the public was left out.</li>
+            <li>Green space means parks and nature areas managed by NParks, plus land that URA's Master Plan zones as Park, such as Gardens by the Bay. Streetside trees, estate gardens and zoned land closed to the public aren't counted.</li>
             <li>Stations that haven't opened yet are left out. Bedok South, Sungei Bedok and Xilin are included (opening 26 Dec 2026).</li>
             <li>Station locations are indicative, from URA's Master Plan. Each station's point is the centre of its outline in URA's data.</li>
         </ul>
@@ -941,7 +933,6 @@ body {
     // FORMATTING
     // -------------------------------------------------------------
     const fmtPct = v => (v === 0 ? '0' : v.toFixed(1)) + '%';
-    const fmtHa = v => (v === 0 ? '0' : v < 0.1 ? '<0.1' : v.toFixed(1)) + ' ha';
     function joinList(items) {
         if (items.length <= 1) return items.join('');
         return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
@@ -1154,21 +1145,19 @@ body {
 
     function rankSentence(s) {
         if (s.pct === 0) {
-            return `It has the lowest score, shared with ${zeroCount - 1} other stations.`;
+            return `Tied for the lowest score with ${zeroCount - 1} other stations.`;
         }
         if (s.below === N - 1) {
-            return `That's <strong>the most of all ${N} stations</strong>.`;
+            return `<strong>The greenest of all ${N} stations.</strong>`;
         }
-        return `That's <strong>more than ${s.pctile}% of stations</strong>.`;
+        return `Greener than <strong>${s.pctile}% of stations</strong>.`;
     }
     function parksSentence(s) {
-        // URA zones have no names: their area (other than Gardens by the Bay,
-        // which is named) is reported as one figure
-        const other = s.otherHa > 0 ? `${fmtHa(s.otherHa)} of other land zoned as park` : '';
+        // Unnamed URA park zones are mentioned without a figure
         if (!s.parks.length) {
-            return other ? `Includes ${other}.` : 'There are no parks or nature areas within 800 m.';
+            return s.otherHa > 0 ? 'Includes land zoned as park.' : 'There are no parks or nature areas within 800 m.';
         }
-        const plus = other ? `, plus ${other}` : '';
+        const plus = s.otherHa > 0 ? ', plus other land zoned as park' : '';
         const names = s.parks.map(p => esc(p.name));
         if (names.length <= PARKS_SHOWN + 1 || showAllParks) {
             return `Includes parts of ${joinList(names)}${plus}.`;
@@ -1182,21 +1171,17 @@ body {
         const s = selectedId ? byId.get(selectedId) : null;
         if (!s) {
             callout.innerHTML = `
-                <p class="callout-kicker">Pick a station</p>
                 <div class="callout-prompt">
                     <p>Search for a station above, or click any dot on the map or the chart below.</p>
-                    <p>You'll see how much of the area within a 10-minute walk is park or nature area, and which parks those are.</p>
-                    <p>The typical (median) station has <strong>${fmtPct(median)}</strong> of its 800 m circle in green space.</p>
                 </div>`;
             return;
         }
         callout.innerHTML = `
-            <p class="callout-kicker">Selected station</p>
             <h2 class="callout-name">${esc(s.name)}</h2>
             <div class="callout-pct">${fmtPct(s.pct)}</div>
             <p class="callout-pct-label">of the area within a 10-minute walk is green space</p>
             <div class="callout-facts">
-                <p><strong>${fmtHa(s.ha)}</strong> of green space in the ${Math.round(META.circleHa)} ha circle. ${rankSentence(s)}</p>
+                <p>${rankSentence(s)}</p>
                 <p>${parksSentence(s)}</p>
             </div>`;
         const more = document.getElementById('more-parks');
