@@ -618,9 +618,8 @@ body {
 .swarm-median {
     /* Quieter than the solid leader line to the selected station */
     stroke: var(--text-muted);
-    stroke-opacity: 0.6;
-    stroke-width: 1;
-    stroke-dasharray: 4 3;
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
 }
 .swarm-axis text {
     fill: var(--text-muted);
@@ -1254,14 +1253,14 @@ body {
             .attr('x', swarmX(0)).attr('y', height - 6)
             .text(small ? 'Green space, % of the 800 m circle' : 'Green space as % of the area within 800 m of the station');
 
-        // Median line, behind the dots. It runs about 8 px past the cluster at
+        // Median line, behind the dots. It runs about 14 px past the cluster at
         // each end, but never above LABEL_CLEAR (the selected station's name
         // sits above that) or below the axis
         const dotsExtent = d3.max(swarmNodes, d => Math.abs(d.y)) + r;
         swarmSvg.append('line').attr('class', 'swarm-median')
             .attr('x1', swarmX(median)).attr('x2', swarmX(median))
-            .attr('y1', Math.max(LABEL_CLEAR, cy - dotsExtent - 8))
-            .attr('y2', Math.min(margin.top + plotH, cy + dotsExtent + 8));
+            .attr('y1', Math.max(LABEL_CLEAR, cy - dotsExtent - 14))
+            .attr('y2', Math.min(margin.top + plotH, cy + dotsExtent + 14));
 
         swarmSvg.append('g').selectAll('circle').data(swarmNodes).join('circle')
             .attr('class', 'swarm-dot')
