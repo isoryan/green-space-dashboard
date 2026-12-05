@@ -615,6 +615,13 @@ body {
     stroke: var(--grid);
     stroke-width: 1;
 }
+.swarm-median {
+    /* Quieter than the solid leader line to the selected station */
+    stroke: var(--text-muted);
+    stroke-opacity: 0.6;
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
 .swarm-axis text {
     fill: var(--text-muted);
     font-size: 13px;
@@ -809,7 +816,7 @@ body {
                    aria-controls="station-listbox" aria-describedby="search-help"
                    autocomplete="off" autocapitalize="off" spellcheck="false"
                    placeholder="Type a station name, e.g. Bishan">
-            <button type="button" class="combo-clear" id="search-clear" aria-label="Clear search" hidden>&times;</button>
+            <button type="button" class="combo-clear" id="search-clear" aria-label="Clear search and selection" hidden>&times;</button>
             <ul id="station-listbox" class="combo-list" role="listbox" aria-labelledby="station-search-label" hidden></ul>
         </div>
         <p id="search-help" class="visually-hidden">Use the up and down arrow keys to move through matching stations, Enter to choose one, and Escape to close the list.</p>
@@ -1200,6 +1207,9 @@ body {
     const swarmSvg = d3.select('#swarm');
     let swarmNodes = [], swarmDelaunay = null, swarmHoverIdx = -1, swarmX = null;
 
+    const LABEL_Y = 16;        // baseline of the selected station's name
+    const LABEL_CLEAR = 26;    // nothing but the leader line goes above this
+
     function renderSwarm() {
         const width = Math.round(swarmWrap.clientWidth);
         const small = width < 560;
@@ -1244,6 +1254,15 @@ body {
             .attr('x', swarmX(0)).attr('y', height - 6)
             .text(small ? 'Green space, % of the 800 m circle' : 'Green space as % of the area within 800 m of the station');
 
+        // Median line, behind the dots. It runs about 8 px past the cluster at
+        // each end, but never above LABEL_CLEAR (the selected station's name
+        // sits above that) or below the axis
+        const dotsExtent = d3.max(swarmNodes, d => Math.abs(d.y)) + r;
+        swarmSvg.append('line').attr('class', 'swarm-median')
+            .attr('x1', swarmX(median)).attr('x2', swarmX(median))
+            .attr('y1', Math.max(LABEL_CLEAR, cy - dotsExtent - 8))
+            .attr('y2', Math.min(margin.top + plotH, cy + dotsExtent + 8));
+
         swarmSvg.append('g').selectAll('circle').data(swarmNodes).join('circle')
             .attr('class', 'swarm-dot')
             .attr('cx', d => d.x).attr('cy', d => d.sy).attr('r', r);
@@ -1265,6 +1284,7 @@ body {
         const sel = swarmSvg.select('#swarm-sel');
         const label = swarmSvg.select('#swarm-label');
         const node = swarmNodes.find(d => d.s.id === selectedId);
+        swarmSvg.selectAll('.swarm-leader').remove();
         if (!node) {
             sel.style('display', 'none');
             label.style('display', 'none');
@@ -1277,13 +1297,12 @@ body {
         label.style('display', null)
             .attr('text-anchor', anchor)
             .attr('x', node.x)
-            .attr('y', 16)
+            .attr('y', LABEL_Y)
             .text(`${node.s.name} ${fmtPct(node.s.pct)}`);
         // Thin leader line from label to dot
-        swarmSvg.selectAll('.swarm-leader').remove();
         swarmSvg.insert('line', '#swarm-sel').attr('class', 'swarm-leader')
             .attr('x1', node.x).attr('x2', node.x)
-            .attr('y1', 21).attr('y2', node.sy - 8)
+            .attr('y1', LABEL_Y + 5).attr('y2', node.sy - 8)
             .style('stroke', 'var(--text-muted)').style('stroke-width', 1);
     }
 
@@ -1487,9 +1506,11 @@ body {
         }
     });
     input.addEventListener('click', reopenList);
+    // × returns the page to its fresh-load state (Whole island only zooms)
     clearBtn.addEventListener('click', () => {
         input.value = '';
-        updateFromInput();
+        updateFromInput();   // hides ×, closes the list, clears the status
+        clearSelection();
         input.focus();
     });
 
@@ -1513,11 +1534,21 @@ body {
         updateSwarmSelection();
     }
 
+    function clearSelection() {
+        selectedId = null;
+        showAllParks = false;
+        hideTooltip();
+        renderCallout();
+        updateMapSelection(false);
+        updateSwarmSelection();
+        mapSvg.transition().duration(reduceMotion ? 0 : 750).call(zoom.transform, d3.zoomIdentity);
+    }
+
     // -------------------------------------------------------------
     // INITIAL RENDER AND RESIZE
     // -------------------------------------------------------------
     document.getElementById('swarm-median').textContent =
-        `The typical (median) station has ${fmtPct(median)} green space.`;
+        `The dashed line marks the typical (median) station, with ${fmtPct(median)} green space.`;
     renderMap();
     renderSwarm();
     renderCallout();   // always opens with no station selected
