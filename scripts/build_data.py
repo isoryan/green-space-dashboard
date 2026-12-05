@@ -83,7 +83,20 @@ COORD_DECIMALS = 5        # about 1.1 m
 # ---------------------------------------------------------------------------
 # Zoning includes some parks that are planned but not built yet. List their
 # OBJECTIDs here (see _working/ura_park_check.txt) to leave them out.
-EXCLUDED_URA_PARKS = []
+#
+# Patches checked against satellite imagery and street maps (December 2026).
+# Rule used: Kept: land you can walk into, or land continuous with a park's
+# grounds. Excluded: stand-alone land with no paths, especially land cut off
+# from the nearest park by a road.
+# Reviewed and kept: 609506, 679798, 583597, 577494, 641836, 610038, 651426,
+# 577493, 684587, 631419, 675682.
+EXCLUDED_URA_PARKS = [
+    599303,   # undeveloped forest north of Bukit Batok, no paths
+    604027,   # not park land; next to Bukit Gombak camp
+    643226,   # inaccessible forest west of Springleaf station
+    611216,   # inaccessible forest north-west of Springleaf station
+    600445,   # no paths; separated from Bukit Batok Nature Park by Lorong Sesuai
+]
 
 # URA zones have no names. Name a zone here ({OBJECTID: display name}) and it
 # is listed in the callout like an NParks park; if the name matches an NParks
@@ -95,6 +108,9 @@ URA_PARK_NAMES = {
     # and Bay East (1.2882, 103.8716)
     631419: "Gardens by the Bay",
     675682: "Gardens by the Bay",
+    651426: "Bedok Reservoir Park",      # merges with the NParks park
+    610038: "Bukit Batok Nature Park",   # merges with the NParks park
+    577493: "Old Holland Field",
 }
 OTHER_PARK_MIN_HA = 0.1   # smaller unnamed URA park area isn't mentioned
 PATCH_CHECK_HA = 1.0      # URA-only patches this big inside a circle are listed
@@ -563,7 +579,8 @@ def main():
     print(f"  median            {old_med:5.1f}% -> {med:5.1f}%   (about 4.8%)")
     print(f"  stations at 0%    {sum(v == 0 for v in old):5d}  -> {sum(v == 0 for v in pcts):5d}    (about 7)")
     print(f"  stations under 2% {sum(v < 2 for v in old):5d}  -> {sum(v < 2 for v in pcts):5d}    (about 30)")
-    for name, rough in [("Gardens by the Bay", 29), ("Bayfront", 22), ("Marina Bay", 7), ("Hume", 61)]:
+    for name, rough in [("Gardens by the Bay", 29), ("Bayfront", 22), ("Marina Bay", 7), ("Hume", 57.6),
+                        ("Bukit Gombak", 24), ("Springleaf", 30), ("Bukit Batok", 3.6)]:
         print(f"  {name:<17} {nparks_pct[name]:5.1f}% -> {by_name[name]['pct']:5.1f}%   (about {rough}%)")
     print("  Stations at 0%: " + ", ".join(r["name"] for r in records if r["pct"] == 0))
     print("\nFILE SIZES:")
