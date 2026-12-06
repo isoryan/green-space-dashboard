@@ -742,6 +742,18 @@
             stroke-linejoin: round;
         }
 
+        /* Permanent label on the greenest station: quieter than the selection label */
+        .swarm-top-label {
+            fill: var(--text-muted);
+            font-size: 14px;
+            font-weight: 400;
+            paint-order: stroke;
+            stroke: var(--card-bg);
+            stroke-width: 4px;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+
         /* Tooltip (one floating layer, never clipped) */
         #tooltip {
             position: fixed;
@@ -1408,6 +1420,18 @@
                     .attr('class', 'swarm-dot')
                     .attr('cx', d => d.x).attr('cy', d => d.sy).attr('r', r);
 
+                // Permanent label on the greenest station, level with its dot and to
+                // its left (to the right if the dot were near the left edge), so it
+                // stays inside the chart and below the selection label's row
+                const top = swarmNodes.reduce((a, b) => (b.s.pct > a.s.pct ? b : a));
+                const topLeft = top.x > width * 0.3;
+                swarmSvg.append('text').attr('class', 'swarm-top-label').attr('id', 'swarm-top-label')
+                    .attr('text-anchor', topLeft ? 'end' : 'start')
+                    .attr('x', top.x + (topLeft ? -(r + 6) : r + 6))
+                    .attr('y', top.sy).attr('dy', '0.35em')
+                    .datum(top.s.id)
+                    .text(`${top.s.name} ${fmtPct(top.s.pct)}`);
+
                 swarmSvg.append('circle').attr('class', 'swarm-dot-selected').attr('id', 'swarm-sel')
                     .attr('r', r + 2.5).style('display', 'none');
                 swarmSvg.append('text').attr('class', 'swarm-label').attr('id', 'swarm-label').style('display', 'none');
@@ -1426,6 +1450,9 @@
                 const label = swarmSvg.select('#swarm-label');
                 const node = swarmNodes.find(d => d.s.id === selectedId);
                 swarmSvg.selectAll('.swarm-leader').remove();
+                // Only the selection label shows when the greenest station is selected
+                const topLabel = swarmSvg.select('#swarm-top-label');
+                topLabel.style('display', topLabel.datum() === selectedId ? 'none' : null);
                 if (!node) {
                     sel.style('display', 'none');
                     label.style('display', 'none');
