@@ -373,6 +373,23 @@ def named_ura_parks(ura, nparks_union):
             for name, geoms in named.items()}
 
 
+def nearest_green(centre, green_union, green, ura):
+    """For a station with no green space in its circle: distance (m) from the
+    station's centre point to the nearest edge of the scored green layer, and
+    which feature that edge belongs to. NParks land wins a tie, since URA land
+    overlapping NParks land is counted as NParks land."""
+    dist = green_union.distance(centre)
+    near_np = green[green.geometry.distance(centre) <= dist + 0.5]
+    if len(near_np):
+        row = near_np.loc[near_np.geometry.distance(centre).idxmin()]
+        return dist, row["park"], "NParks", None
+    near_ura = ura[ura.geometry.distance(centre) <= dist + 0.5]
+    assert len(near_ura), "nearest green edge matches no NParks or URA feature"
+    row = near_ura.loc[near_ura.geometry.distance(centre).idxmin()]
+    oid = int(row["OBJECTID"])
+    return dist, URA_PARK_NAMES.get(oid), "URA", oid
+
+
 def write_patch_check(ura, nparks_union, stations_geo):
     """List URA Park patches not covered by NParks that put >= PATCH_CHECK_HA
     inside at least one station's circle."""
@@ -469,6 +486,7 @@ def main():
 
     circle_ha = None
     records, clipped_out, rings_out, stations_geo, nparks_pct = [], {}, {}, [], {}
+    nearest_rows = []
     for s in stations:
         circle = s["centre"].buffer(WALK_RADIUS_M, quad_segs=QUAD_SEGS)
         circle_ha = circle.area / 10_000
@@ -507,6 +525,13 @@ def main():
             "parks": [{"name": n, "ha": round(ha, 2)} for ha, n in touched],
             "otherHa": round(other_ha, 1),
         })
+        # No green space in the circle: record the nearest green space instead
+        if records[-1]["pct"] == 0:
+            dist, near_name, source, oid = nearest_green(s["centre"], green_union, green, ura)
+            records[-1]["nearestKm"] = round(dist / 1000, 1)
+            if near_name:
+                records[-1]["nearestName"] = near_name
+            nearest_rows.append((s["name"], dist, near_name, source, oid))
 
     # Percentile: share of the other stations with a strictly lower %
     n = len(records)
@@ -583,6 +608,11 @@ def main():
                         ("Bukit Gombak", 24), ("Springleaf", 30), ("Bukit Batok", 3.6)]:
         print(f"  {name:<17} {nparks_pct[name]:5.1f}% -> {by_name[name]['pct']:5.1f}%   (about {rough}%)")
     print("  Stations at 0%: " + ", ".join(r["name"] for r in records if r["pct"] == 0))
+    print("\nNEAREST GREEN SPACE (stations at 0%; straight line from the station's centre")
+    print("point to the nearest edge of the scored green layer, in SVY21):")
+    for name, dist, near_name, source, oid in sorted(nearest_rows):
+        src = f"URA OBJECTID {oid}" if source == "URA" else "NParks"
+        print(f"  {name:<16} {dist / 1000:4.1f} km ({dist:6.0f} m)  {near_name or 'unnamed':<32} {src}")
     print("\nFILE SIZES:")
     for f in files:
         print(f"  {f.relative_to(ROOT)}  {f.stat().st_size / 1024:7.1f} KB")

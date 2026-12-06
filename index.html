@@ -1315,7 +1315,13 @@
             function parksSentence(s) {
                 // Unnamed URA park zones are mentioned without a figure
                 if (!s.parks.length) {
-                    return s.otherHa > 0 ? 'Includes land zoned as park.' : 'There are no parks or nature areas within 800 m.';
+                    if (s.otherHa > 0) return 'Includes land zoned as park.';
+                    // Stations at 0%: the build records the nearest green space instead
+                    if (s.nearestKm != null) {
+                        const where = s.nearestName ? ` (${esc(s.nearestName)})` : '';
+                        return `The nearest green space is about ${s.nearestKm.toFixed(1)} km away${where}.`;
+                    }
+                    return 'There are no parks or nature areas within 800 m.';
                 }
                 const plus = s.otherHa > 0 ? ', plus other land zoned as park' : '';
                 const names = s.parks.map(p => esc(p.name));
