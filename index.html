@@ -303,26 +303,16 @@
             max-width: 940px;
         }
 
-        /* Controls */
-        /* Sits directly on the card; 24px above (header) and below (map row),
-           matching the gaps between the other sections */
+        /* Search: top of the right-hand column, directly on the card (no panel).
+           The 24px below it matches the gap between the map and the right column */
         .controls-section {
+            grid-area: search;
+            position: relative;
             margin-bottom: 24px;
-        }
-
-        .control-label {
-            display: block;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            color: var(--accent-text);
-            text-transform: uppercase;
-            margin-bottom: 10px;
         }
 
         .combo {
             position: relative;
-            max-width: 480px;
         }
 
         .combo-input {
@@ -434,15 +424,40 @@
             display: none;
         }
 
-        /* Main row: map (2/3) and callout (1/3) */
+        @media (min-width: 861px) {
+            .combo-status {
+                position: absolute;
+                z-index: 20;
+                left: 0;
+                right: 0;
+                top: calc(100% + 4px);
+                margin-top: 0;
+                padding: 10px 14px;
+                background: var(--input-bg);
+                border: 1px solid var(--input-border);
+                border-radius: 4px;
+                box-shadow: 0 8px 24px var(--card-shadow);
+            }
+        }
+
+        /* Main row: map (2/3) on the left; search above the callout on the right.
+           The map spans both right-hand rows, so the callout (1fr row) stretches
+           to the map's bottom edge. The legend sits under the map. */
         .main-row {
             display: grid;
             grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-            gap: 24px;
+            grid-template-rows: auto 1fr auto;
+            grid-template-areas:
+                "map search"
+                "map callout"
+                "legend .";
+            column-gap: 24px;
             margin-bottom: 28px;
         }
 
         .map-wrap {
+            grid-area: map;
+            align-self: start;
             position: relative;
         }
 
@@ -559,6 +574,7 @@
         }
 
         .map-legend {
+            grid-area: legend;
             display: flex;
             flex-wrap: wrap;
             gap: 8px 20px;
@@ -583,7 +599,8 @@
             border: 1px solid var(--panel-border);
             border-radius: 4px;
             padding: 22px 24px;
-            align-self: start;
+            grid-area: callout;
+            align-self: stretch;
         }
 
         .callout-name {
@@ -837,10 +854,24 @@
    ------------------------------------------------------------- */
         @media (max-width: 860px) {
 
-            /* Stack: search, map, callout, beeswarm, footer */
+            /* Stack: search, map (with its legend), callout, beeswarm, footer */
             .main-row {
                 grid-template-columns: minmax(0, 1fr);
-                gap: 20px;
+                grid-template-rows: none;
+                grid-template-areas:
+                    "search"
+                    "map"
+                    "legend"
+                    "callout";
+            }
+
+            .controls-section {
+                margin-bottom: 20px;
+            }
+
+            .callout {
+                margin-top: 20px;
+                align-self: start;
             }
         }
 
@@ -927,29 +958,28 @@
                 compares with every other station.</p>
         </header>
 
-        <section class="controls-section" aria-label="Station search">
-            <label class="control-label" for="station-search" id="station-search-label">Find a station</label>
-            <div class="combo">
-                <svg class="combo-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-                    <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8" />
-                    <path d="M12.6 12.6l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" />
-                </svg>
-                <input id="station-search" class="combo-input" type="text" role="combobox" aria-autocomplete="list"
-                    aria-expanded="false" aria-controls="station-listbox" aria-describedby="search-help"
-                    autocomplete="off" autocapitalize="off" spellcheck="false"
-                    placeholder="Type a station name, e.g. Bishan">
-                <button type="button" class="combo-clear" id="search-clear" aria-label="Clear search and selection"
-                    hidden>&times;</button>
-                <ul id="station-listbox" class="combo-list" role="listbox" aria-labelledby="station-search-label"
-                    hidden></ul>
-            </div>
-            <p id="search-help" class="visually-hidden">Use the up and down arrow keys to move through matching
-                stations, Enter to choose one, and Escape to close the list.</p>
-            <p id="search-status" class="combo-status" aria-live="polite"></p>
-        </section>
-
         <div class="main-row">
+            <section class="controls-section" aria-label="Station search">
+                <div class="combo">
+                    <svg class="combo-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M12.6 12.6l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" />
+                    </svg>
+                    <input id="station-search" class="combo-input" type="text" role="combobox" aria-autocomplete="list"
+                        aria-label="Find a station" aria-expanded="false" aria-controls="station-listbox" aria-describedby="search-help"
+                        autocomplete="off" autocapitalize="off" spellcheck="false"
+                        placeholder="Type a station name, e.g. Bishan">
+                    <button type="button" class="combo-clear" id="search-clear" aria-label="Clear search and selection"
+                        hidden>&times;</button>
+                    <ul id="station-listbox" class="combo-list" role="listbox" aria-label="Matching stations"
+                        hidden></ul>
+                </div>
+                <p id="search-help" class="visually-hidden">Use the up and down arrow keys to move through matching
+                    stations, Enter to choose one, and Escape to close the list.</p>
+                <p id="search-status" class="combo-status" aria-live="polite"></p>
+            </section>
+
             <section class="map-wrap" aria-label="Map">
                 <div class="map-frame" id="map-frame">
                     <svg class="map-svg" id="map" role="img"
@@ -960,33 +990,33 @@
                         <button type="button" class="map-btn" id="zoom-reset">Whole island</button>
                     </div>
                 </div>
-                <div class="map-legend" aria-label="Map legend">
-                    <span class="legend-item">
-                        <svg width="16" height="16" aria-hidden="true">
-                            <rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-strong)" />
-                        </svg>
-                        Green space in the circle
-                    </span>
-                    <span class="legend-item">
-                        <svg width="16" height="16" aria-hidden="true">
-                            <rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-soft)" />
-                        </svg>
-                        Other green space
-                    </span>
-                    <span class="legend-item">
-                        <svg width="18" height="18" aria-hidden="true">
-                            <circle cx="9" cy="9" r="7" style="fill: none; stroke: var(--ring); stroke-width: 2" />
-                        </svg>
-                        10-minute walk (800 m)
-                    </span>
-                    <span class="legend-item">
-                        <svg width="14" height="14" aria-hidden="true">
-                            <circle cx="7" cy="7" r="3.5" style="fill: var(--station); stroke: var(--station-ring)" />
-                        </svg>
-                        MRT station
-                    </span>
-                </div>
             </section>
+            <div class="map-legend" aria-label="Map legend">
+                <span class="legend-item">
+                    <svg width="16" height="16" aria-hidden="true">
+                        <rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-strong)" />
+                    </svg>
+                    Green space in the circle
+                </span>
+                <span class="legend-item">
+                    <svg width="16" height="16" aria-hidden="true">
+                        <rect x="1" y="1" width="14" height="14" rx="2" style="fill: var(--green-soft)" />
+                    </svg>
+                    Other green space
+                </span>
+                <span class="legend-item">
+                    <svg width="18" height="18" aria-hidden="true">
+                        <circle cx="9" cy="9" r="7" style="fill: none; stroke: var(--ring); stroke-width: 2" />
+                    </svg>
+                    10-minute walk (800 m)
+                </span>
+                <span class="legend-item">
+                    <svg width="14" height="14" aria-hidden="true">
+                        <circle cx="7" cy="7" r="3.5" style="fill: var(--station); stroke: var(--station-ring)" />
+                    </svg>
+                    MRT station
+                </span>
+            </div>
 
             <aside class="callout" id="callout" aria-live="polite" aria-label="Selected station"></aside>
         </div>
@@ -1195,9 +1225,17 @@
             // Let the browser scroll the page with one finger; pinch comes to the map
             mapSvg.style('touch-action', 'pan-x pan-y');
 
+            const stacked = window.matchMedia('(max-width: 860px)');
+
             function renderMap() {
                 mapW = Math.round(mapFrame.clientWidth);
                 mapH = Math.round(mapW * (mapW < 600 ? 0.78 : 0.62));
+                // Two columns: tall enough for the search box, the gap and the
+                // tallest callout beside it (the frame's 1px borders included)
+                if (!stacked.matches) {
+                    const calloutTop = callout.getBoundingClientRect().top - mapFrame.getBoundingClientRect().top;
+                    mapH = Math.max(mapH, Math.ceil(calloutTop + tallestCalloutHeight()) - 2);
+                }
                 mapSvg.attr('viewBox', `0 0 ${mapW} ${mapH}`).attr('height', mapH);
                 const pad = Math.max(10, mapW * 0.02);
                 projection.fitExtent([[pad, pad], [mapW - pad, mapH - pad]], island);
@@ -1312,7 +1350,7 @@
                 }
                 return `Greener than <strong>${s.pctile}% of stations</strong>.`;
             }
-            function parksSentence(s) {
+            function parksSentence(s, expanded = showAllParks) {
                 // Unnamed URA park zones are mentioned without a figure
                 if (!s.parks.length) {
                     if (s.otherHa > 0) return 'Includes land zoned as park.';
@@ -1325,7 +1363,7 @@
                 }
                 const plus = s.otherHa > 0 ? ', plus other land zoned as park' : '';
                 const names = s.parks.map(p => esc(p.name));
-                if (names.length <= PARKS_SHOWN + 1 || showAllParks) {
+                if (names.length <= PARKS_SHOWN + 1 || expanded) {
                     return `Includes parts of ${joinList(names)}${plus}.`;
                 }
                 const rest = names.length - PARKS_SHOWN;
@@ -1333,23 +1371,52 @@
                     `<button type="button" class="callout-more" id="more-parks" aria-expanded="false">${rest} more</button>${plus}.`;
             }
 
-            function renderCallout() {
-                const s = selectedId ? byId.get(selectedId) : null;
+            function calloutHTML(s, expanded = showAllParks) {
                 if (!s) {
-                    callout.innerHTML = `
+                    return `
                 <div class="callout-prompt">
                     <p>Search for a station above, or click any dot on the map or the chart below.</p>
                 </div>`;
-                    return;
                 }
-                callout.innerHTML = `
+                return `
             <h2 class="callout-name">${esc(s.name)}</h2>
             <div class="callout-pct">${fmtPct(s.pct)}</div>
             <p class="callout-pct-label">of the area within a 10-minute walk is green space</p>
             <div class="callout-facts">
                 <p>${rankSentence(s)}</p>
-                <p>${parksSentence(s)}</p>
+                <p>${parksSentence(s, expanded)}</p>
             </div>`;
+            }
+
+            // Height of the tallest callout any station can produce (with its park
+            // list collapsed or expanded) at the callout's current width. The map
+            // is sized to fit it, so the callout never overflows and the map's
+            // height doesn't change from one station to the next.
+            function tallestCalloutHeight() {
+                const probe = callout.cloneNode(false);
+                probe.removeAttribute('id');
+                probe.removeAttribute('aria-live');
+                probe.setAttribute('aria-hidden', 'true');
+                Object.assign(probe.style, {
+                    position: 'absolute', visibility: 'hidden', left: '-10000px', top: '0',
+                    width: callout.getBoundingClientRect().width + 'px', height: 'auto',
+                });
+                callout.parentNode.appendChild(probe);
+                let tallest = 0;
+                for (const s of [null, ...STATIONS]) {
+                    for (const expanded of [false, true]) {
+                        probe.innerHTML = calloutHTML(s, expanded);
+                        tallest = Math.max(tallest, probe.getBoundingClientRect().height);
+                    }
+                }
+                probe.remove();
+                return Math.ceil(tallest);
+            }
+
+            function renderCallout() {
+                const s = selectedId ? byId.get(selectedId) : null;
+                callout.innerHTML = calloutHTML(s);
+                if (!s) return;
                 const more = document.getElementById('more-parks');
                 if (more) {
                     more.addEventListener('click', () => {
@@ -1726,6 +1793,8 @@
             renderMap();
             renderSwarm();
             renderCallout();   // always opens with no station selected
+            // Re-measure once the fonts are in, as they change the callout's height
+            document.fonts.ready.then(renderMap);
 
             let lastMapW = mapFrame.clientWidth, lastSwarmW = swarmWrap.clientWidth, resizeTimer = null;
             new ResizeObserver(() => {
