@@ -14,9 +14,9 @@ The Singapore Green Plan 2030 aims for every household to be within a 10-minute 
 
 ## How to use
 
-- **Find a station** by typing its name in the search box (arrow keys and Enter also work), by clicking a station dot on the map, or by clicking a dot in the chart below. The map zooms to the station and draws its 800 m circle.
+- **Find a station** by typing its name in the search box (arrow keys and Enter also work), by clicking a station dot on the map, or by clicking a dot in the dot chart. The map zooms to the station and draws its 800 m circle.
 - **Read the map.** Green space inside the circle is shown in a stronger green than green space outside it, so you can see exactly what is being counted.
-- **Read the summary panel.** It gives the share of the circle that is green space, how the station ranks against the others ("Greener than 46% of stations"), and the parks that fall partly inside the circle. Long lists are shortened, with a button to show the rest. For a station with no green space in its circle, the panel gives the distance to the nearest green space instead.
+- **Read the summary panel.** It gives the share of the circle that is green space, how the station ranks against the others ("Greener than 46% of stations"), and the parks inside the circle, in whole or in part. Long lists are shortened, with a button to show the rest. For a station with no green space in its circle, the panel gives the distance to the nearest green space instead.
 - **Read the dot chart.** Each dot is one station, placed by its share of green space. The dashed line marks the median station, and the selected station is highlighted and labelled. Hover over any dot to see its name and figure.
 - **Zoom and pan** with the + and − buttons, Ctrl + scroll, or by dragging the map (pinch with two fingers on a phone). *Whole island* returns to the full view, and the × in the search box clears the selection.
 - **Switch between dark and light mode** with the button in the top-right corner. The choice is remembered on your next visit.
@@ -25,12 +25,12 @@ The Singapore Green Plan 2030 aims for every household to be within a 10-minute 
 
 **The 10-minute walk.** Each station gets a circle with a radius of 800 m, about 10 minutes' walk at an average pace. The circle is a straight-line distance, not a walking route. Coastal stations get the same circle as every other station, even where part of it falls over the sea, so that all stations are measured the same way.
 
-**The station's centre point.** URA's rail station layer gives each station as one or more outlines. Interchanges and stations with several outlines are merged into one, and the circle is centred on the middle of the merged outline.
+**The station's centre point.** URA's rail station layer gives each station as one or more outlines. Where a station has several outlines, they are merged into one, and the circle is centred on the middle of the merged outline.
 
 **Green space** is the combined area of two sources, with any overlap counted once:
 
 1. NParks' parks and nature reserves.
-2. Land zoned *Park* in URA's Master Plan 2025 (2025 Amendment). This picks up places such as Gardens by the Bay, which NParks does not manage and which would otherwise score 0%. Five zones that are not usable park land were removed after a manual check (see below). Other zones, such as *Open Space* and *Beach Area*, are not counted.
+2. Land zoned *Park* in URA's Amendment to Master Plan 2025 Land Use Layer. This picks up places such as Gardens by the Bay. Five patches that are not usable park land were removed after a manual check (see below). Other zones, such as *Open Space* and *Beach Area*, are not counted.
 
 **Share of green space** is the green area inside the circle divided by the circle's area (about 201 ha).
 
@@ -40,44 +40,32 @@ The Singapore Green Plan 2030 aims for every household to be within a 10-minute 
 
 **Nearest green space.** For the seven stations at 0%, the panel gives the straight-line distance from the station's centre point to the edge of the nearest green space.
 
-**Precision.** All areas and distances are calculated in Singapore's own map projection (SVY21), in metres, using the full-detail shapes. The shapes on the map are simplified to about 1 m so that the page loads quickly, but this does not affect the figures.
+**Precision.** All areas and distances are calculated in Singapore's own map projection (SVY21), in metres, using the full-detail shapes. The map draws simplified shapes (accurate to about 1 m) so that the page loads quickly; this doesn't affect the figures.
 
-## Checking the zoned park land
+## Checking the data
 
-Land zoned *Park* is not always a park yet: some of it is undeveloped forest or land set aside for the future. To catch this, the build script lists every patch of zoned park land that lies outside NParks land and puts at least 1 ha inside a station's circle (128 patches in all), with a Google Maps link for each.
+**Stations.** I went through every line on the official MRT map and confirmed that each station appears on the dashboard, in roughly the right place.
 
-I checked the 14 largest patches (at least 5 ha inside a circle) and a few others by hand, station by station: I selected the station on the dashboard, circled doubtful areas on a screenshot of the map, then looked at each patch on Google Maps for satellite imagery, park names and footpaths. The rule I used:
+**Green space.** With NParks data alone, Gardens by the Bay scored 0%, which was clearly wrong (NParks doesn't manage it, so its gardens were missing). To fix this, I added land zoned *Park* in URA's Master Plan. That brought a new risk, because land zoned *Park* is not always a park yet: some of it is undeveloped forest or land set aside for the future. To catch this, the build script lists every patch of zoned park land that lies outside NParks land and puts at least 1 ha inside a station's circle (about 130 patches), with a Google Maps link for each.
+
+I checked the 14 largest patches (at least 5 ha inside a circle) by selecting the station on the dashboard, circling doubtful areas on a screenshot of the map, and looking at each patch on Google Maps for satellite imagery, park names and footpaths. The rule I used:
 
 - **Keep** land you can walk into, or land continuous with a park's grounds.
 - **Exclude** stand-alone land with no paths, especially land cut off from the nearest park by a road.
 - Decide on whole patches only, and when unsure, lean towards excluding.
 
-Five patches were excluded: undeveloped forest north of Bukit Batok, land next to Bukit Gombak camp, two areas of inaccessible forest near Springleaf, and land near Hume that has no paths and is separated from Bukit Batok Nature Park by Lorong Sesuai. A few cases worth noting:
-
-- Bukit Gombak camp is zoned *Special Use*, not *Park*, so it was never counted.
-- Bukit Batok Town Park (Little Guilin) and the Central Catchment Nature Reserve are NParks land, so they stay counted whatever the zoning check finds.
-- One excluded patch falls inside both the Bukit Batok and Bukit Gombak circles, so excluding it lowered both stations' figures.
-- At Hume, I first leaned towards keeping the patch beside Bukit Batok Nature Park, then excluded it for consistency with similar land at Springleaf.
-- Thin roadside slivers near Bukit Gombak (under 1 ha in total) were left as they are.
+Five patches were excluded: undeveloped forest north of Bukit Batok, land next to Bukit Gombak camp, two areas of inaccessible forest near Springleaf, and land near Hume that has no paths and is separated from Bukit Batok Nature Park by Lorong Sesuai.
 
 ## Key design decisions
 
 - **One question as the title.** The dashboard is framed around a single question, and the subtitle invites readers to try any station, not only their own.
 - **A map and a dot chart as the main visuals.** The map answers "what is near this station?", showing the actual parks; the dot chart answers "is that a lot?", placing the station among all 149. Together they give both the detail and the context.
-- **Only the green space inside the circle is highlighted.** Green space just outside the circle stays visible in a softer shade, so readers can see what is being counted and what narrowly misses out.
 - **A dot chart rather than a ranked bar chart.** With 149 stations, a bar chart would be too long to read. A dot chart shows the whole spread at once: most stations bunch below 10%, with a long tail of greener ones. The median line gives a reference point, and only the clear outlier, Hume, is labelled permanently, to avoid clutter.
+- **Only the green space inside the circle is highlighted.** Green space just outside the circle stays visible in a softer shade, so readers can see what is being counted and what narrowly misses out.
 - **Search instead of a dropdown.** A dropdown of 149 stations is slow to scroll, so stations are found by typing. Selecting one zooms the map to it; hovering over a station shows only its name.
-- **A whole-island view to start.** No station is preselected, so first-time readers see the overall picture and choose for themselves. The page's notes are kept short; the reasoning behind the figures lives in this README.
+- **A whole-island view to start.** No station is preselected: the question asks about *your* station, so the page leaves the choice to the reader.
 - **Signature style shared with the CPI dashboard.** The page uses the same structure (question title, subtitle, controls, main visual, footer with notes and sources), the same fonts (Gelasio and Inter) and the same dark/light toggle as my [CPI dashboard](https://isoryan.github.io/CPI-dashboard/), so the two read as a set.
 - **No network requests.** The data, the fonts and the D3 charting library are all stored in the repository, and the page loads nothing from other sites. It works offline when opened from a local copy.
-
-## Verification
-
-- **Reference values.** After adding URA's zoned park land, the build's results were compared with expected figures worked out beforehand: the median (4.8%), the number of stations at 0% (7) and under 2% (30), and the figures for seven test stations (Gardens by the Bay, Bayfront, Marina Bay, Hume, Bukit Gombak, Springleaf and Bukit Batok). All matched to within 0.1 percentage points.
-- **Data checks.** The build script stops with an error if any station on the exclusion list is missing from URA's data (so a renamed station can't slip through), if the list doesn't hold exactly 44 unique names, if two stations end up with the same display name, or if a zone is both excluded and named.
-- **Circle accuracy.** Each circle is drawn with 128 sides. Its area (200.98 ha) is within 0.1 ha of a true circle's (201.06 ha).
-- **Page tests.** A test script opened the page at desktop and phone widths in both themes, selected stations by search, by map click and by dot-chart click, and checked the panel, zoom and highlights after each step. It also confirmed that the page logged no errors and made no requests beyond its own files.
-- **Manual checks.** The zoned park land was checked by hand, as described above. Station names and park names were reviewed in the build report, and edge cases such as Fort Canning (listed in URA's data under its old working name, River Valley) were fixed.
 
 ## Data
 
@@ -92,10 +80,9 @@ Five patches were excluded: undeveloped forest north of Bukit Batok, land next t
 ## Limitations
 
 - **Straight lines, not walking routes.** The 800 m circle ignores roads, rivers, fences and expressways. Some green space inside a circle may take much longer than 10 minutes to reach on foot, and the circle covers more ground than a real 10-minute walk would.
-- **A different "10-minute walk" from the government's.** Singapore's park-access target measures a 10-minute walk as 400 m, which allows for indirect routes. This dashboard uses 800 m, a straight-line distance, so its figures are not comparable with official ones.
 - **Area, not quality.** A hectare of nature reserve counts the same as a hectare of lawn or a small playground. The figure says how much green space is nearby, not how pleasant or usable it is.
 - **What isn't counted.** Street trees, estate gardens, private green space, and green land zoned for other uses (such as *Open Space* or military land) are left out, even where they make an area feel green.
-- **Coastal stations score lower.** Where part of a circle is sea, that part can't hold green space, so coastal stations' figures are lower than their surroundings might suggest. This was kept for consistency.
+- **Coastal stations score lower.** Where part of a circle is sea, that part can't hold green space, so coastal stations' figures are lower than their surroundings might suggest.
 - **Station locations are indicative.** URA's layer gives station outlines from the Master Plan, and the circle is centred on the middle of each outline, not on a specific exit.
 - **Updates are manual.** The dashboard reflects the data at its last refresh. New stations, parks and zoning changes appear only after the data is rebuilt.
 
@@ -108,7 +95,7 @@ Five patches were excluded: undeveloped forest north of Bukit Batok, land next t
    python -m venv .venv
    .venv\Scripts\python -m pip install -r requirements.txt
    ```
-4. Run `.venv\Scripts\python scripts\build_data.py`. The script checks the station list, recalculates every station, rewrites the files in `data/processed/`, and writes a list of zoned park patches to check in `_working/ura_park_check.txt`.
+4. Run `.venv\Scripts\python scripts\build_data.py`. The script checks the station list, recalculates the figures for every station, rewrites the files in `data/processed/`, and writes a list of zoned park patches to check in `_working/ura_park_check.txt`.
 5. Check any new patches in that list, add any that aren't real parks yet to `EXCLUDED_URA_PARKS` in the script, and run it again.
 6. Update the "accessed on" date in the footer of `index.html`, then open `index.html` in a browser to check the result. No web server or build step is needed.
 
@@ -118,7 +105,7 @@ This dashboard was built with AI tools:
 
 - **Claude (chat)** helped me choose the data sources, plan the design, draft the prompts for the coding agent, and review each set of changes. During the manual check of zoned park land, it matched the areas I circled on screenshots to the patches in URA's data.
 - **Claude Code** wrote the code: the data preparation script, the dashboard itself and the page tests.
-- I set the requirements (including the question, the definition of green space, and which stations to include), chose the design, carried out the manual check of zoned park land, and tested the result.
+- I set the requirements (including the question, the definition of green space, and which stations to include), chose the design, carried out the manual checks of stations and zoned park land, and tested the result.
 
 ## Author
 
