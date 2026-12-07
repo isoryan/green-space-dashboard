@@ -424,7 +424,7 @@
             display: none;
         }
 
-        @media (min-width: 861px) {
+        @media (min-width: 1100px) {
             .combo-status {
                 position: absolute;
                 z-index: 20;
@@ -852,7 +852,9 @@
         /* -------------------------------------------------------------
    RESPONSIVE LAYOUT
    ------------------------------------------------------------- */
-        @media (max-width: 860px) {
+        /* Below 1100px the right-hand column gets too narrow: the callout wraps
+           heavily and the map has to grow tall to match, so stack instead */
+        @media (max-width: 1099px) {
 
             /* Stack: search, map (with its legend), callout, beeswarm, footer */
             .main-row {
@@ -1225,7 +1227,7 @@
             // Let the browser scroll the page with one finger; pinch comes to the map
             mapSvg.style('touch-action', 'pan-x pan-y');
 
-            const stacked = window.matchMedia('(max-width: 860px)');
+            const stacked = window.matchMedia('(max-width: 1099px)');
 
             function renderMap() {
                 mapW = Math.round(mapFrame.clientWidth);
@@ -1375,7 +1377,9 @@
                 if (!s) {
                     return `
                 <div class="callout-prompt">
-                    <p>Search for a station above, or click any dot on the map or the chart below.</p>
+                    <p>${stacked.matches
+                        ? 'Search for a station, or pick any dot on the map or the chart below.'
+                        : 'Search for a station above, or click any dot on the map or the chart below.'}</p>
                 </div>`;
                 }
                 return `
@@ -1795,6 +1799,8 @@
             renderCallout();   // always opens with no station selected
             // Re-measure once the fonts are in, as they change the callout's height
             document.fonts.ready.then(renderMap);
+            // The default prompt's wording depends on the layout
+            stacked.addEventListener('change', () => { if (!selectedId) renderCallout(); });
 
             let lastMapW = mapFrame.clientWidth, lastSwarmW = swarmWrap.clientWidth, resizeTimer = null;
             new ResizeObserver(() => {
