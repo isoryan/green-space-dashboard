@@ -424,7 +424,7 @@
             display: none;
         }
 
-        @media (min-width: 1100px) {
+        @media (min-width: 1040px) {
             .combo-status {
                 position: absolute;
                 z-index: 20;
@@ -852,9 +852,9 @@
         /* -------------------------------------------------------------
    RESPONSIVE LAYOUT
    ------------------------------------------------------------- */
-        /* Below 1100px the right-hand column gets too narrow: the callout wraps
+        /* Below 1040px the right-hand column gets too narrow: the callout wraps
            heavily and the map has to grow tall to match, so stack instead */
-        @media (max-width: 1099px) {
+        @media (max-width: 1039px) {
 
             /* Stack: search, map (with its legend), callout, beeswarm, footer */
             .main-row {
@@ -1227,14 +1227,18 @@
             // Let the browser scroll the page with one finger; pinch comes to the map
             mapSvg.style('touch-action', 'pan-x pan-y');
 
-            const stacked = window.matchMedia('(max-width: 1099px)');
+            const STACKED_MAP_MAX = 450;
+            const stacked = window.matchMedia('(max-width: 1039px)');
 
             function renderMap() {
                 mapW = Math.round(mapFrame.clientWidth);
                 mapH = Math.round(mapW * (mapW < 600 ? 0.78 : 0.62));
                 // Two columns: tall enough for the search box, the gap and the
                 // tallest callout beside it (the frame's 1px borders included)
-                if (!stacked.matches) {
+                if (stacked.matches) {
+                    // Stacked: cap the height so the callout isn't pushed far down
+                    mapH = Math.min(mapH, STACKED_MAP_MAX);
+                } else {
                     const calloutTop = callout.getBoundingClientRect().top - mapFrame.getBoundingClientRect().top;
                     mapH = Math.max(mapH, Math.ceil(calloutTop + tallestCalloutHeight()) - 2);
                 }
