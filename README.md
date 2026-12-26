@@ -74,7 +74,7 @@ Five patches were excluded: undeveloped forest north of Bukit Batok, land next t
   - [Amendment to Master Plan 2025 Rail Station Layer](https://data.gov.sg/datasets/d_6f5107a8cf6c9a32439cffbfa9013423/view), URA
   - [Amendment to Master Plan 2025 Land Use Layer](https://data.gov.sg/datasets/d_7a03324bed531cdff76a16239b0e84e1/view), URA: *Park* zones only
   - [Master Plan 2025 Planning Area Boundary (No Sea)](https://data.gov.sg/datasets/d_2cc750190544007400b2cfd5d7f53209/view), URA: used for the base map only
-- **Stations included:** MRT stations that are open, or opening on 26 December 2026 (Bedok South, Sungei Bedok and Xilin): 149 in total. LRT stations and 44 future MRT stations listed in URA's layer are left out.
+- **Stations included:** all 149 MRT stations open as of 26 December 2026. LRT stations and 44 future MRT stations listed in URA's layer are left out.
 - **Licence:** [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence). The fonts Gelasio and Inter are used under the SIL Open Font License, and D3 under the ISC licence; the licence files are in `fonts/` and `lib/`.
 
 ## Limitations

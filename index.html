@@ -1040,8 +1040,7 @@
                 <li>Green space means parks and nature areas managed by NParks, plus land that URA's Master Plan zones
                     as Park, such as Gardens by the Bay. Streetside trees, estate gardens and zoned land closed to the
                     public aren't counted.</li>
-                <li>Stations that haven't opened yet are left out. Bedok South, Sungei Bedok and Xilin are included
-                    (opening 26 Dec 2026).</li>
+                <li>Stations that haven't opened yet are left out.</li>
                 <li>Station locations are indicative, from URA's Master Plan. Each station's point is the centre of its
                     outline in URA's data.</li>
             </ul>
@@ -1648,7 +1647,7 @@
                 }
                 if (!matches.length) {
                     closeList();
-                    status.textContent = `No station matches "${q.trim()}". Only MRT stations that are open, or opening on 26 Dec 2026, are included.`;
+                    status.textContent = `No station matches "${q.trim()}". Only MRT stations that are open are included.`;
                     return;
                 }
                 status.textContent = '';
